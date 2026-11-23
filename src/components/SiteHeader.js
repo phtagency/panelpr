@@ -1,0 +1,104 @@
+import Image from "next/image";
+import Link from "next/link";
+import LinkButton from "@/components/LinkButton";
+import ThemeToggle from "@/components/ThemeToggle";
+import { bookingUrl } from "@/lib/site-content";
+
+const links = [
+  ["Services", "#services"],
+  ["Pricing", "#pricing"],
+  ["Case Studies", "#cases"],
+  ["FAQ", "#faq"],
+];
+
+export default function SiteHeader() {
+  return (
+    <header className="sticky top-0 z-50 border-b border-line-light bg-page/85 backdrop-blur-xl">
+      <div className="mx-auto max-w-[1200px] px-6">
+        <nav
+          aria-label="Main navigation"
+          className="flex items-center justify-between py-4"
+        >
+          <Link
+            href="/"
+            aria-label="Panel PR — Home"
+            className="flex items-center gap-2.5"
+          >
+            <Image
+              src="/images/logo-icon.png"
+              alt=""
+              width={36}
+              height={36}
+              className="rounded-[10px]"
+              priority
+            />
+            <span className="font-display text-xl font-bold tracking-[-0.03em]">
+              Panel PR
+            </span>
+          </Link>
+
+          <div className="hidden items-center gap-2 md:flex">
+            {links.map(([label, href]) => (
+              <a
+                key={href}
+                href={href}
+                className="rounded-lg px-3.5 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-alt hover:text-ink"
+              >
+                {label}
+              </a>
+            ))}
+            <ThemeToggle />
+            <LinkButton
+              href={bookingUrl}
+              small
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Book a Free Call
+            </LinkButton>
+          </div>
+
+          <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle />
+            <details className="relative">
+              <summary className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg border border-line text-ink [&::-webkit-details-marker]:hidden">
+                <span className="sr-only">Open navigation menu</span>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="h-6 w-6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </summary>
+              <div className="absolute right-0 mt-3 flex w-64 flex-col gap-1 rounded-2xl border border-line bg-surface p-3 shadow-xl">
+                {links.map(([label, href]) => (
+                  <a
+                    key={href}
+                    href={href}
+                    className="rounded-lg px-3 py-2.5 text-sm font-medium text-ink-secondary hover:bg-surface-alt hover:text-ink"
+                  >
+                    {label}
+                  </a>
+                ))}
+                <LinkButton
+                  href={bookingUrl}
+                  small
+                  className="mt-1"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Book a Free Call
+                </LinkButton>
+              </div>
+            </details>
+          </div>
+        </nav>
+      </div>
+    </header>
+  );
+}
