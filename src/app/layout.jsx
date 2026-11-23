@@ -1,6 +1,7 @@
 import { Inter, Outfit } from "next/font/google";
 import ThemeProvider from "@/components/ThemeProvider";
 import "./globals.css";
+import { Analytics } from "@vercel/analytics/next"
 
 const inter = Inter({
   variable: "--font-inter",
@@ -53,9 +54,11 @@ export default function RootLayout({ children }) {
       suppressHydrationWarning
       className={`${inter.variable} ${outfit.variable} h-full`}
     >
+      <Analytics>
       <body className="flex min-h-full flex-col">
         <ThemeProvider>{children}</ThemeProvider>
       </body>
+      </Analytics>
     </html>
   );
 }
