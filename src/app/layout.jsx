@@ -54,11 +54,10 @@ export default function RootLayout({ children }) {
       suppressHydrationWarning
       className={`${inter.variable} ${outfit.variable} h-full`}
     >
-      <Analytics>
       <body className="flex min-h-full flex-col">
         <ThemeProvider>{children}</ThemeProvider>
+        <Analytics />
       </body>
-      </Analytics>
     </html>
   );
 }
