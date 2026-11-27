@@ -1,7 +1,12 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import LinkButton from "@/components/LinkButton";
 import ThemeToggle from "@/components/ThemeToggle";
+import {
+  DEFAULT_SITE_SETTINGS,
+  getPublicSiteSettings,
+} from "@/lib/admin/site-settings";
 import { bookingUrl } from "@/lib/site-content";
 
 const links = [
@@ -11,7 +16,7 @@ const links = [
   ["FAQ", "/#faq"],
 ];
 
-export default function SiteHeader() {
+function SiteHeaderContent({ settings }) {
   return (
     <header className="sticky top-0 z-50 border-b border-line-light bg-page/85 backdrop-blur-xl">
       <div className="mx-auto max-w-[1200px] px-6">
@@ -21,19 +26,20 @@ export default function SiteHeader() {
         >
           <Link
             href="/"
-            aria-label="Panel PR — Home"
+            aria-label={`${settings.siteName} — Home`}
             className="flex items-center gap-2.5"
           >
             <Image
-              src="/images/logo-icon.png"
-              alt=""
+              src={settings.logoUrl}
+              alt={`${settings.siteName} logo`}
               width={36}
               height={36}
               className="rounded-[10px]"
               priority
+              unoptimized
             />
             <span className="font-display text-xl font-bold tracking-[-0.03em]">
-              Panel PR
+              {settings.siteName}
             </span>
           </Link>
 
@@ -100,5 +106,18 @@ export default function SiteHeader() {
         </nav>
       </div>
     </header>
+  );
+}
+
+async function SiteHeaderData() {
+  const settings = await getPublicSiteSettings();
+  return <SiteHeaderContent settings={settings} />;
+}
+
+export default function SiteHeader() {
+  return (
+    <Suspense fallback={<SiteHeaderContent settings={DEFAULT_SITE_SETTINGS} />}>
+      <SiteHeaderData />
+    </Suspense>
   );
 }

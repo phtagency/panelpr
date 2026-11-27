@@ -13,14 +13,20 @@ export const metadata = {
 };
 
 async function AdminContent() {
-  const configurationIssue = getAdminAuthConfigurationIssue();
+  let configurationIssue = getAdminAuthConfigurationIssue();
   let adminUser = null;
 
   if (!configurationIssue) {
-    const cookieStore = await cookies();
-    adminUser = await verifyAdminSessionCookie(
-      cookieStore.get(ADMIN_SESSION_COOKIE)?.value,
-    );
+    try {
+      const cookieStore = await cookies();
+      adminUser = await verifyAdminSessionCookie(
+        cookieStore.get(ADMIN_SESSION_COOKIE)?.value,
+      );
+    } catch {
+      console.error("Admin session verification failed.");
+      configurationIssue =
+        "Admin services could not be reached. Check the Firebase and MongoDB connections, then try again.";
+    }
   }
 
   return (

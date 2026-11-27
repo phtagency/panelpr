@@ -16,6 +16,42 @@ The home page is composed from reusable sections in `src/components/sections/`. 
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Admin dashboard
+
+The admin dashboard is available at `/admin`. It uses Firebase Authentication
+with Google sign-in only, then exchanges the Google ID token for a five-day,
+HTTP-only session cookie verified with the Firebase Admin SDK. Access is
+restricted server-side to active administrator records in MongoDB. A verified
+Google email must be provisioned before sign-in; the first successful login
+binds that record to its Firebase user ID.
+
+1. Copy `.env.example` to `.env.local` (or `.env`) and fill in the Firebase Web
+   app values, Firebase Admin service-account JSON, and MongoDB connection
+   settings.
+2. Enable Google as the only sign-in provider in Firebase Authentication.
+3. Configure Firebase Authentication to use one account per email.
+4. Add a Firebase Admin service-account JSON value to
+   `FIREBASE_SERVICE_ACCOUNT_JSON`. Keep this secret out of source control.
+5. Add the MongoDB connection string to `MONGODB_URI` and the database name to
+   `MONGODB_DATABASE_NAME`.
+6. Provision each administrator from a trusted local machine:
+
+   ```bash
+   npm run admin:bootstrap -- admin@example.com
+   ```
+
+   The command creates an active admin record only if one does not already
+   exist. There is no public admin signup endpoint. Set an admin record's
+   `active` field to `false` in MongoDB to revoke dashboard access.
+7. Add the local and production app domains to Firebase Authentication's
+   authorized domains.
+
+The dashboard saves site name, logo URL, homepage hero copy, browser title and
+meta description to the MongoDB `site_settings` collection. The site header,
+homepage hero and root-page metadata read those saved values. Logo URLs may be
+site-relative paths or HTTPS URLs; file uploads require a separate storage
+provider.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

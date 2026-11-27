@@ -1,5 +1,10 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import {
+  DEFAULT_SITE_SETTINGS,
+  getPublicSiteSettings,
+} from "@/lib/admin/site-settings";
 import { bookingUrl } from "@/lib/site-content";
 
 const links = [
@@ -10,7 +15,7 @@ const links = [
   ["Contact", bookingUrl],
 ];
 
-export default function SiteFooter() {
+function SiteFooterContent({ settings }) {
   return (
     <footer className="mt-24 border-t border-line py-12 max-md:mt-16">
       <div className="mx-auto max-w-[1200px] px-6">
@@ -18,18 +23,19 @@ export default function SiteFooter() {
           <div className="flex flex-wrap items-center gap-6">
             <Link
               href="/"
-              aria-label="Panel PR"
+              aria-label={settings.siteName}
               className="flex items-center gap-2.5"
             >
               <Image
-                src="/images/logo-icon.png"
-                alt=""
+                src={settings.logoUrl}
+                alt={`${settings.siteName} logo`}
                 width={28}
                 height={28}
                 className="rounded-lg"
+                unoptimized
               />
               <span className="font-display text-[17px] font-bold tracking-tight">
-                Panel PR
+                {settings.siteName}
               </span>
             </Link>
             <span className="text-sm text-muted">
@@ -52,5 +58,18 @@ export default function SiteFooter() {
         </div>
       </div>
     </footer>
+  );
+}
+
+async function SiteFooterData() {
+  const settings = await getPublicSiteSettings();
+  return <SiteFooterContent settings={settings} />;
+}
+
+export default function SiteFooter() {
+  return (
+    <Suspense fallback={<SiteFooterContent settings={DEFAULT_SITE_SETTINGS} />}>
+      <SiteFooterData />
+    </Suspense>
   );
 }

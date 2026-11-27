@@ -1,4 +1,9 @@
+import { Suspense } from "react";
 import { faqItems } from "@/lib/site-content";
+import {
+  DEFAULT_SITE_SETTINGS,
+  getPublicSiteSettings,
+} from "@/lib/admin/site-settings";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -109,13 +114,47 @@ const structuredData = {
   ],
 };
 
-export default function StructuredData() {
+function StructuredDataContent({ settings }) {
+  const dynamicStructuredData = {
+    ...structuredData,
+    "@graph": structuredData["@graph"].map((item) => {
+      if (item["@type"] === "Organization") {
+        return { ...item, name: settings.siteName };
+      }
+
+      if (item["@type"] === "WebSite") {
+        return { ...item, name: settings.siteName };
+      }
+
+      if (item["@type"] === "WebPage") {
+        return { ...item, name: settings.browserTitle };
+      }
+
+      return item;
+    }),
+  };
+
   return (
     <script
       type="application/ld+json"
       dangerouslySetInnerHTML={{
-        __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+        __html: JSON.stringify(dynamicStructuredData).replace(/</g, "\\u003c"),
       }}
     />
+  );
+}
+
+async function StructuredDataFromSettings() {
+  const settings = await getPublicSiteSettings();
+  return <StructuredDataContent settings={settings} />;
+}
+
+export default function StructuredData() {
+  return (
+    <Suspense
+      fallback={<StructuredDataContent settings={DEFAULT_SITE_SETTINGS} />}
+    >
+      <StructuredDataFromSettings />
+    </Suspense>
   );
 }

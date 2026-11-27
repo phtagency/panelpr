@@ -1,5 +1,6 @@
 import { Inter, Outfit } from "next/font/google";
 import ThemeProvider from "@/components/ThemeProvider";
+import { getPublicSiteSettings } from "@/lib/admin/site-settings";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/next"
 
@@ -13,39 +14,40 @@ const outfit = Outfit({
   subsets: ["latin"],
 });
 
-export const metadata = {
-  metadataBase: new URL("https://panelpr.com"),
-  title: "Panel PR | Google Knowledge Panel & Digital PR Agency",
-  description:
-    "Panel PR builds Google Knowledge Panels and places Digital PR in top-tier publications. 500+ Knowledge Panels delivered. Founded by Shovon Ahmed in 2024. Plans from $499.",
-  alternates: {
-    canonical: "/",
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
+export async function generateMetadata() {
+  const settings = await getPublicSiteSettings();
+
+  return {
+    metadataBase: new URL("https://panelpr.com"),
+    title: settings.browserTitle,
+    description: settings.metaDescription,
+    alternates: {
+      canonical: "/",
+    },
+    robots: {
       index: true,
       follow: true,
-      "max-snippet": -1,
-      "max-image-preview": "large",
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-snippet": -1,
+        "max-image-preview": "large",
+      },
     },
-  },
-  openGraph: {
-    type: "website",
-    title: "Panel PR | Google Knowledge Panel & Digital PR Agency",
-    description:
-      "Google Knowledge Panels and Digital PR placements in Forbes, Bloomberg, TechCrunch and more. 500+ panels delivered by founder Shovon Ahmed.",
-    url: "https://panelpr.com/",
-    siteName: "Panel PR",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Panel PR | Google Knowledge Panel & Digital PR Agency",
-    description:
-      "Google Knowledge Panels and Digital PR placements in Forbes, Bloomberg, TechCrunch and more. 500+ panels delivered.",
-  },
-};
+    openGraph: {
+      type: "website",
+      title: settings.browserTitle,
+      description: settings.metaDescription,
+      url: "https://panelpr.com/",
+      siteName: settings.siteName,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: settings.browserTitle,
+      description: settings.metaDescription,
+    },
+  };
+}
 
 export default function RootLayout({ children }) {
   return (

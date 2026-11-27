@@ -1,5 +1,10 @@
+import "server-only";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import {
+  bindAdminIdentity,
+  isActiveAdminIdentity,
+} from "@/lib/admin/mongodb";
 
 export const ADMIN_SESSION_COOKIE = "__panelpr_admin_session";
 export const ADMIN_SESSION_DURATION_MS = 5 * 24 * 60 * 60 * 1000;
@@ -55,7 +60,11 @@ export function getAdminAuthConfigurationIssue() {
     ],
     ["NEXT_PUBLIC_FIREBASE_APP_ID", process.env.NEXT_PUBLIC_FIREBASE_APP_ID],
     ["FIREBASE_SERVICE_ACCOUNT_JSON", process.env.FIREBASE_SERVICE_ACCOUNT_JSON],
-    ["ADMIN_EMAILS", process.env.ADMIN_EMAILS],
+    ["MONGODB_URI", process.env.MONGODB_URI],
+    [
+      "MONGODB_DATABASE_NAME",
+      process.env.MONGODB_DATABASE_NAME || process.env.MONGODB_DB,
+    ],
   ]
     .filter(([, value]) => !value)
     .map(([name]) => name);
@@ -64,12 +73,13 @@ export function getAdminAuthConfigurationIssue() {
     return `Add these environment variables to enable admin sign-in: ${missing.join(", ")}.`;
   }
 
-  if (!getServiceAccount()) {
+  const serviceAccount = getServiceAccount();
+  if (!serviceAccount) {
     return "FIREBASE_SERVICE_ACCOUNT_JSON must be valid service-account JSON containing project_id, client_email, and private_key.";
   }
 
-  if (getAdminEmails().length === 0) {
-    return "ADMIN_EMAILS must contain at least one approved Google account email.";
+  if (serviceAccount.projectId !== process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID) {
+    return "The Firebase Admin service account and Web app must use the same project.";
   }
 
   return null;
@@ -85,22 +95,22 @@ export function getFirebaseAdminAuth() {
   return getAuth(app);
 }
 
-export function getAdminEmails() {
-  return (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
+function isGoogleIdentity(identity) {
+  return (
+    typeof identity.email === "string" &&
+    identity.email_verified === true &&
+    identity.firebase?.sign_in_provider === "google.com"
+  );
 }
 
-export function isAuthorizedAdmin(identity) {
-  const email =
-    typeof identity.email === "string" ? identity.email.toLowerCase() : "";
+export async function bindAuthorizedAdmin(identity) {
+  if (!isGoogleIdentity(identity)) return false;
+  return bindAdminIdentity(identity);
+}
 
-  return (
-    identity.email_verified === true &&
-    identity.firebase?.sign_in_provider === "google.com" &&
-    getAdminEmails().includes(email)
-  );
+export async function isAuthorizedAdmin(identity) {
+  if (!isGoogleIdentity(identity)) return false;
+  return isActiveAdminIdentity(identity);
 }
 
 export function isInvalidFirebaseCredentialError(error) {
@@ -127,7 +137,7 @@ export async function verifyAdminSessionCookie(sessionCookie) {
     throw error;
   }
 
-  if (!isAuthorizedAdmin(identity)) return null;
+  if (!(await isAuthorizedAdmin(identity))) return null;
 
   return {
     uid: identity.uid,

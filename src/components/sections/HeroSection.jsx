@@ -1,5 +1,10 @@
+import { Suspense } from "react";
 import LinkButton from "@/components/LinkButton";
 import { ArrowIcon } from "@/components/Icons";
+import {
+  DEFAULT_SITE_SETTINGS,
+  getPublicSiteSettings,
+} from "@/lib/admin/site-settings";
 import { bookingUrl } from "@/lib/site-content";
 
 const proof = [
@@ -102,7 +107,10 @@ function KnowledgePanelCard() {
   );
 }
 
-export default function HeroSection() {
+function HeroContent({ settings }) {
+  const highlightedSuffix = "Knowledge Panel.";
+  const hasHighlightedSuffix = settings.heroTitle.endsWith(highlightedSuffix);
+
   return (
     <section
       id="top"
@@ -112,15 +120,20 @@ export default function HeroSection() {
         <div className="grid grid-cols-[1.1fr_0.9fr] items-center gap-16 max-[860px]:grid-cols-1 max-[860px]:gap-12">
           <div>
             <h1 className="max-w-[12em] font-display text-[clamp(2.75rem,6vw,4.75rem)] leading-none font-extrabold tracking-[-0.035em]">
-              Your Name Deserves a{" "}
-              <span className="bg-gradient-to-r from-brand via-brand-light to-[#c084fc] bg-clip-text text-transparent">
-                Knowledge Panel.
-              </span>
+              {hasHighlightedSuffix ? (
+                <>
+                  {settings.heroTitle.slice(0, -highlightedSuffix.length)}
+                  {" "}
+                  <span className="bg-gradient-to-r from-brand via-brand-light to-[#c084fc] bg-clip-text text-transparent">
+                    {highlightedSuffix}
+                  </span>
+                </>
+              ) : (
+                settings.heroTitle
+              )}
             </h1>
             <p className="my-6 mb-9 max-w-[32em] text-[clamp(1.0625rem,2vw,1.25rem)] leading-[1.65] text-ink-secondary">
-              Panel PR builds your Google Knowledge Panel and amplifies your
-              authority with Digital PR placements in top-tier publications —
-              so when people search your name, they see credibility.
+              {settings.heroDescription}
             </p>
             <div className="flex flex-wrap items-center gap-3.5">
               <LinkButton
@@ -149,5 +162,18 @@ export default function HeroSection() {
         </div>
       </div>
     </section>
+  );
+}
+
+async function HeroContentData() {
+  const settings = await getPublicSiteSettings();
+  return <HeroContent settings={settings} />;
+}
+
+export default function HeroSection() {
+  return (
+    <Suspense fallback={<HeroContent settings={DEFAULT_SITE_SETTINGS} />}>
+      <HeroContentData />
+    </Suspense>
   );
 }

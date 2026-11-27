@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const navigation = [
   { id: "overview", label: "Overview", icon: "grid" },
@@ -17,11 +18,33 @@ const initialSettings = {
   logoUrl: "/images/logo-icon.png",
   heroTitle: "Your Name Deserves a Knowledge Panel.",
   heroDescription:
-    "Panel PR builds your Google Knowledge Panel and amplifies your authority with Digital PR placements in top-tier publications.",
+    "Panel PR builds your Google Knowledge Panel and amplifies your authority with Digital PR placements in top-tier publications — so when people search your name, they see credibility.",
   browserTitle: "Panel PR | Google Knowledge Panel & Digital PR Agency",
   metaDescription:
-    "Panel PR builds Google Knowledge Panels and places Digital PR in top-tier publications. 500+ panels delivered.",
+    "Panel PR builds Google Knowledge Panels and places Digital PR in top-tier publications. 500+ Knowledge Panels delivered. Founded by Shovon Ahmed in 2024. Plans from $499.",
 };
+
+function getLogoPreviewSource(value) {
+  if (
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !value.includes("\\") &&
+    !value.includes("..")
+  ) {
+    return value;
+  }
+
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password) {
+      return value;
+    }
+  } catch {
+    return "/images/logo-icon.png";
+  }
+
+  return "/images/logo-icon.png";
+}
 
 function GoogleMark() {
   return (
@@ -76,23 +99,36 @@ function Field({ id, label, value, onChange, help, multiline = false }) {
   );
 }
 
-function SaveNotice() {
+function SaveNotice({
+  onSave,
+  isLoading,
+  isSaving,
+  isReady,
+  error,
+  isSaved,
+}) {
   return (
     <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent/30 bg-accent/10 p-4">
       <div>
-        <p className="text-sm font-semibold text-ink">Database not connected</p>
-        <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-          These fields are a preview only. Changes will not persist until the
-          database is configured.
+        <p className="text-sm font-semibold text-ink">
+          {isSaved ? "Changes saved" : "MongoDB-backed settings"}
         </p>
+        <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+          Changes are saved to the site settings and published across the site.
+        </p>
+        {error ? (
+          <p role="alert" className="mt-2 text-xs font-medium text-red-800">
+            {error}
+          </p>
+        ) : null}
       </div>
       <button
         type="button"
-        disabled
-        className="cursor-not-allowed rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white opacity-50"
-        title="Connect the database before saving"
+        onClick={onSave}
+        disabled={!isReady || isLoading || isSaving}
+        className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
       >
-        Save changes
+        {isLoading ? "Loading settings…" : isSaving ? "Saving…" : "Save changes"}
       </button>
     </div>
   );
@@ -104,7 +140,7 @@ function Overview({ user, onNavigate }) {
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-sm font-semibold text-brand">
-            Friday, November 28
+            Workspace overview
           </p>
           <h1 className="font-display text-3xl font-bold tracking-tight">
             Welcome back, {user.name?.split(" ")[0] || "Admin"}
@@ -144,7 +180,7 @@ function Overview({ user, onNavigate }) {
                 Website controls
               </h2>
               <p className="mt-1 text-sm text-muted">
-                Choose an area to preview its settings.
+                Choose an area to manage the live site settings.
               </p>
             </div>
             <Image
@@ -187,14 +223,14 @@ function Overview({ user, onNavigate }) {
             Authentication is ready
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
-            Your session is verified on the server. Database-backed saving is
-            the next step once your database details are available.
+            Your session and active administrator record are verified on the
+            server.
           </p>
           <div className="mt-6 space-y-3">
             {[
               ["Google sign-in", true],
-              ["Admin email allowlist", true],
-              ["Database persistence", false],
+              ["MongoDB administrator record", true],
+              ["Database persistence", true],
             ].map(([label, complete]) => (
               <div
                 key={label}
@@ -222,10 +258,84 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
   const [settings, setSettings] = useState(initialSettings);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [isSettingsLoading, setIsSettingsLoading] = useState(true);
+  const [isSettingsReady, setIsSettingsReady] = useState(false);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsSaved, setSettingsSaved] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  useEffect(() => {
+    if (!user) return undefined;
+
+    const controller = new AbortController();
+    async function loadSettings() {
+      setIsSettingsLoading(true);
+      setIsSettingsReady(false);
+      setSettingsError("");
+
+      try {
+        const response = await fetch("/api/admin/settings", {
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.error || "Site settings could not be loaded.");
+        }
+        setSettings(payload.settings);
+        setIsSettingsReady(true);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setSettingsError(
+            error instanceof Error
+              ? error.message
+              : "Site settings could not be loaded.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setIsSettingsLoading(false);
+      }
+    }
+
+    loadSettings();
+    return () => controller.abort();
+  }, [user]);
+
   function updateSetting(name, value) {
+    setSettingsSaved(false);
     setSettings((current) => ({ ...current, [name]: value }));
+  }
+
+  async function saveSettings() {
+    setSettingsError("");
+    setSettingsSaved(false);
+    setIsSavingSettings(true);
+
+    try {
+      const response = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ settings }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || "Site settings could not be saved.");
+      }
+
+      setSettings(payload.settings);
+      setSettingsSaved(true);
+    } catch (error) {
+      setSettingsError(
+        error instanceof Error
+          ? error.message
+          : "Site settings could not be saved.",
+      );
+    } finally {
+      setIsSavingSettings(false);
+    }
   }
 
   async function signInWithGoogle() {
@@ -233,6 +343,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
     setIsSigningIn(true);
     let auth;
     let signedIn = false;
+    let signedInUser = null;
 
     try {
       const [
@@ -246,7 +357,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
         },
       ] = await Promise.all([
         import("@/lib/firebase/client"),
-        import("firebase/auth"),
+        import("@firebase/auth"),
       ]);
 
       auth = getFirebaseClientAuth();
@@ -255,6 +366,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
       provider.setCustomParameters({ prompt: "select_account" });
       const result = await signInWithPopup(auth, provider);
       const idToken = await result.user.getIdToken();
+      await signOut(auth);
       const response = await fetch("/api/admin/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -267,8 +379,11 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
         throw new Error(payload.error || "Google sign-in could not be verified.");
       }
 
+      signedInUser = {
+        name: result.user.displayName ?? result.user.email,
+        email: result.user.email,
+      };
       signedIn = true;
-      await signOut(auth);
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -280,6 +395,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
     }
 
     if (signedIn) {
+      setUser(signedInUser);
       router.refresh();
     }
   }
@@ -371,7 +487,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                 className="mt-7 rounded-2xl border border-accent/30 bg-accent/10 p-4 text-sm leading-relaxed text-ink-secondary"
               >
                 <p className="font-semibold text-ink">
-                  Firebase setup is required
+                  Admin setup is required
                 </p>
                 <p className="mt-1">{configurationIssue}</p>
               </div>
@@ -401,7 +517,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                 ◈
               </span>
               <p className="text-xs leading-relaxed text-muted">
-                Access is restricted by a server-side admin email allowlist.
+                Access is restricted by active administrator records in MongoDB.
                 Google sign-in uses a secure, HTTP-only session.
               </p>
             </div>
@@ -478,7 +594,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
           <div className="mt-auto rounded-2xl border border-line bg-page p-4">
             <p className="text-xs font-semibold">Need help?</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Database-backed publishing will be enabled after setup.
+              Site settings are stored and published through MongoDB.
             </p>
           </div>
         </aside>
@@ -572,17 +688,18 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                 <div className="space-y-6 rounded-2xl border border-line bg-surface p-6">
                   <div className="flex items-center gap-4 rounded-xl bg-page p-4">
                     <Image
-                      src="/images/logo-icon.png"
-                      alt="Current Panel PR logo"
+                      src={getLogoPreviewSource(settings.logoUrl)}
+                      alt={`${settings.siteName} logo preview`}
                       width={56}
                       height={56}
                       className="rounded-xl"
+                      unoptimized
                     />
                     <div>
-                      <p className="text-sm font-semibold">Current site logo</p>
+                      <p className="text-sm font-semibold">{settings.siteName}</p>
                       <p className="mt-1 text-xs text-muted">
-                        Logo uploads will be connected to storage with the
-                        database setup.
+                        The site header and browser metadata use the saved brand
+                        settings.
                       </p>
                     </div>
                   </div>
@@ -599,7 +716,14 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                     onChange={setField("logoUrl")}
                     help="A hosted image URL or a path inside the public folder."
                   />
-                  <SaveNotice />
+                  <SaveNotice
+                    onSave={saveSettings}
+                    isLoading={isSettingsLoading}
+                    isSaving={isSavingSettings}
+                    isReady={isSettingsReady}
+                    error={settingsError}
+                    isSaved={settingsSaved}
+                  />
                 </div>
               </section>
             ) : null}
@@ -642,7 +766,14 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                       {settings.heroDescription}
                     </p>
                   </div>
-                  <SaveNotice />
+                  <SaveNotice
+                    onSave={saveSettings}
+                    isLoading={isSettingsLoading}
+                    isSaving={isSavingSettings}
+                    isReady={isSettingsReady}
+                    error={settingsError}
+                    isSaved={settingsSaved}
+                  />
                 </div>
               </section>
             ) : null}
@@ -685,7 +816,14 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                       {settings.metaDescription}
                     </p>
                   </div>
-                  <SaveNotice />
+                  <SaveNotice
+                    onSave={saveSettings}
+                    isLoading={isSettingsLoading}
+                    isSaving={isSavingSettings}
+                    isReady={isSettingsReady}
+                    error={settingsError}
+                    isSaved={settingsSaved}
+                  />
                 </div>
               </section>
             ) : null}
@@ -711,14 +849,14 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                       "Connected",
                     ],
                     [
-                      "Admin allowlist",
-                      "Approved email addresses from ADMIN_EMAILS",
+                      "MongoDB administrator records",
+                      "Unique email and Firebase account binding",
                       "Enforced on server",
                     ],
                     [
                       "Content database",
                       "Persistent site settings and media storage",
-                      "Connect next",
+                      "Connected",
                     ],
                   ].map(([name, description, status]) => (
                     <article

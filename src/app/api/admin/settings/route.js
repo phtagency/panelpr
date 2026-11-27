@@ -1,0 +1,110 @@
+import { metric } from "@vercel/functions";
+import { revalidatePath } from "next/cache";
+import { NextResponse } from "next/server";
+import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
+import {
+  getStoredSiteSettings,
+  validateSiteSettings,
+} from "@/lib/admin/site-settings";
+import { getMongoDb } from "@/lib/mongodb";
+
+function jsonResponse(body, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+function recordSettingsMetric(operation, outcome, startedAt) {
+  metric(`admin.settings.${operation}`, 1, { outcome });
+  metric(
+    `admin.settings.${operation}_duration_ms`,
+    performance.now() - startedAt,
+    { outcome },
+  );
+}
+
+export async function GET() {
+  const startedAt = performance.now();
+
+  try {
+    const admin = await getRequestAdmin();
+    if (!admin) {
+      recordSettingsMetric("reads", "denied", startedAt);
+      return jsonResponse({ error: "Admin authentication is required." }, 401);
+    }
+
+    const settings = await getStoredSiteSettings();
+    recordSettingsMetric("reads", "success", startedAt);
+    return jsonResponse({ settings });
+  } catch {
+    console.error("Admin settings could not be loaded from MongoDB.");
+    recordSettingsMetric("reads", "error", startedAt);
+    return jsonResponse(
+      { error: "Site settings could not be loaded. Please try again later." },
+      503,
+    );
+  }
+}
+
+export async function PUT(request) {
+  const startedAt = performance.now();
+
+  if (!isSameOriginRequest(request)) {
+    recordSettingsMetric("writes", "denied", startedAt);
+    return jsonResponse({ error: "Request origin is not allowed." }, 403);
+  }
+
+  try {
+    const admin = await getRequestAdmin();
+    if (!admin) {
+      recordSettingsMetric("writes", "denied", startedAt);
+      return jsonResponse({ error: "Admin authentication is required." }, 401);
+    }
+
+    const bodyText = await request.text();
+    if (bodyText.length > 16_000) {
+      recordSettingsMetric("writes", "denied", startedAt);
+      return jsonResponse({ error: "The settings request is too large." }, 413);
+    }
+
+    let body;
+    try {
+      body = JSON.parse(bodyText);
+    } catch {
+      recordSettingsMetric("writes", "denied", startedAt);
+      return jsonResponse({ error: "A valid JSON request body is required." }, 400);
+    }
+
+    const validation = validateSiteSettings(body?.settings);
+    if (!validation.settings) {
+      recordSettingsMetric("writes", "denied", startedAt);
+      return jsonResponse({ error: validation.error }, 400);
+    }
+
+    await (await getMongoDb())
+      .collection("site_settings")
+      .updateOne(
+        { _id: "site" },
+        {
+          $set: {
+            settings: validation.settings,
+            updatedAt: new Date(),
+            updatedBy: admin.email,
+          },
+        },
+        { upsert: true },
+      );
+
+    revalidatePath("/", "layout");
+    recordSettingsMetric("writes", "success", startedAt);
+    return jsonResponse({ settings: validation.settings });
+  } catch {
+    console.error("Admin site settings could not be saved to MongoDB.");
+    recordSettingsMetric("writes", "error", startedAt);
+    return jsonResponse(
+      { error: "Site settings could not be saved. Please try again later." },
+      503,
+    );
+  }
+}

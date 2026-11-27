@@ -3,20 +3,14 @@ import { NextResponse } from "next/server";
 import {
   ADMIN_SESSION_COOKIE,
   ADMIN_SESSION_DURATION_MS,
+  bindAuthorizedAdmin,
   getAdminAuthConfigurationIssue,
   getFirebaseAdminAuth,
-  isAuthorizedAdmin,
   isInvalidFirebaseCredentialError,
 } from "@/lib/firebase/admin";
-
-export const runtime = "nodejs";
+import { isSameOriginRequest } from "@/lib/admin/request";
 
 const sessionDurationSeconds = ADMIN_SESSION_DURATION_MS / 1000;
-
-function isSameOriginRequest(request) {
-  const origin = request.headers.get("origin");
-  return origin !== null && origin === new URL(request.url).origin;
-}
 
 function jsonResponse(body, status = 200) {
   return NextResponse.json(body, {
@@ -26,7 +20,7 @@ function jsonResponse(body, status = 200) {
 }
 
 function recordSessionOutcome(outcome, startedAt) {
-  metric("admin.auth.session_created", 1, {
+  metric("admin.auth.session_attempts", 1, {
     outcome,
     provider: "google",
   });
@@ -100,10 +94,22 @@ export async function POST(request) {
     );
   }
 
-  if (!isAuthorizedAdmin(identity)) {
+  let isAdmin;
+  try {
+    isAdmin = await bindAuthorizedAdmin(identity);
+  } catch {
+    recordSessionOutcome("error", startedAt);
+    console.error("MongoDB administrator authorization failed.");
+    return jsonResponse(
+      { error: "Admin access could not be checked. Please try again later." },
+      503,
+    );
+  }
+
+  if (!isAdmin) {
     recordSessionOutcome("denied", startedAt);
     return jsonResponse(
-      { error: "This Google account is not authorized for the admin dashboard." },
+      { error: "This Google account is not an active dashboard administrator." },
       403,
     );
   }
@@ -127,7 +133,7 @@ export async function POST(request) {
   response.cookies.set(ADMIN_SESSION_COOKIE, sessionCookie, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/",
     maxAge: sessionDurationSeconds,
   });
@@ -145,7 +151,7 @@ export async function DELETE(request) {
   response.cookies.set(ADMIN_SESSION_COOKIE, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/",
     maxAge: 0,
     expires: new Date(0),
