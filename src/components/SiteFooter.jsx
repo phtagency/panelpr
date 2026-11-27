@@ -5,7 +5,8 @@ import { bookingUrl } from "@/lib/site-content";
 const links = [
   ["Home", "/"],
   ["Services", "/google-knowledge-panel-service/"],
-  ["Pricing", "#pricing"],
+  ["Founder", "/shovon-ahmed/"],
+  ["Pricing", "/#pricing"],
   ["Contact", bookingUrl],
 ];
 

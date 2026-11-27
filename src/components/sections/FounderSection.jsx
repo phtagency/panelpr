@@ -1,3 +1,4 @@
+import Link from "next/link";
 import LinkButton from "@/components/LinkButton";
 import SectionHeading from "@/components/SectionHeading";
 import { bookingUrl } from "@/lib/site-content";
@@ -26,13 +27,21 @@ export default function FounderSection() {
               applying deep expertise in entity SEO, Knowledge Graph
               optimization and Digital PR strategy.
             </p>
-            <LinkButton
-              href={bookingUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Talk to Shovon →
-            </LinkButton>
+            <div className="flex flex-wrap gap-3">
+              <LinkButton
+                href={bookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Talk to Shovon →
+              </LinkButton>
+              <Link
+                href="/shovon-ahmed/"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-line bg-transparent px-7 py-[15px] text-[15px] leading-none font-semibold text-ink transition-colors hover:border-brand hover:text-brand"
+              >
+                Meet Shovon
+              </Link>
+            </div>
           </div>
         </div>
       </div>

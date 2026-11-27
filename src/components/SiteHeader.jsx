@@ -5,10 +5,10 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { bookingUrl } from "@/lib/site-content";
 
 const links = [
-  ["Services", "#services"],
-  ["Pricing", "#pricing"],
-  ["Case Studies", "#cases"],
-  ["FAQ", "#faq"],
+  ["Services", "/#services"],
+  ["Pricing", "/#pricing"],
+  ["Case Studies", "/#cases"],
+  ["FAQ", "/#faq"],
 ];
 
 export default function SiteHeader() {
