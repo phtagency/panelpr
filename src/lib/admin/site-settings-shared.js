@@ -1,3 +1,10 @@
+import {
+  DEFAULT_HOME_CONTENT,
+  isPlainObject,
+  mergeHomeContent,
+  mergeLegacyHeroContent,
+} from "./home-content-shared";
+
 export const DEFAULT_SITE_SETTINGS = Object.freeze({
   siteName: "Panel PR",
   logoUrl: "/images/logo-icon.png",
@@ -7,6 +14,7 @@ export const DEFAULT_SITE_SETTINGS = Object.freeze({
   browserTitle: "Panel PR | Google Knowledge Panel & Digital PR Agency",
   metaDescription:
     "Panel PR builds Google Knowledge Panels and places Digital PR in top-tier publications. 500+ Knowledge Panels delivered. Founded by Shovon Ahmed in 2024. Plans from $499.",
+  homeContent: DEFAULT_HOME_CONTENT,
 });
 
 // Server-side hard limits and the recommended ranges shown in the dashboard.
@@ -28,7 +36,7 @@ export const SITE_SETTING_RECOMMENDATIONS = Object.freeze({
 });
 
 export const SITE_SETTING_FIELDS = Object.freeze(
-  Object.keys(DEFAULT_SITE_SETTINGS),
+  Object.keys(DEFAULT_SITE_SETTINGS).filter((key) => key !== "homeContent"),
 );
 
 export function isValidLogoUrl(value) {
@@ -47,5 +55,16 @@ export function isValidLogoUrl(value) {
 }
 
 export function mergeSiteSettings(input) {
-  return { ...DEFAULT_SITE_SETTINGS, ...(input ?? {}) };
+  const source = isPlainObject(input) ? input : {};
+  const settings = { ...DEFAULT_SITE_SETTINGS, ...source };
+
+  if (Object.hasOwn(source, "homeContent")) {
+    settings.homeContent = isPlainObject(source.homeContent)
+      ? mergeHomeContent(source.homeContent)
+      : source.homeContent;
+  } else {
+    settings.homeContent = mergeLegacyHeroContent(DEFAULT_HOME_CONTENT, source);
+  }
+
+  return settings;
 }

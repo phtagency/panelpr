@@ -1,5 +1,5 @@
 import "server-only";
-import { cert, initializeApp } from "firebase-admin/app";
+import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { bindAdminIdentity } from "@/lib/admin/mongodb";
 import {
   getUserByFirebaseUid,
@@ -72,16 +72,12 @@ export function clearAdminSessionCache() {
   sessionCacheByUser.clear();
 }
 
-// Lazy-load firebase-admin/auth to avoid ESM/CJS compatibility issues
+// Load Firebase Admin Auth only when a session needs to be verified.
 let authFn;
 let firebaseApp;
 
 async function loadFirebaseAuth() {
   if (!authFn) {
-    // Pre-load jose (ESM) before firebase-admin/auth. jwks-rsa (a transitive
-    // dependency of firebase-admin) synchronously require()s jose, which fails
-    // with ERR_REQUIRE_ESM if jose hasn't been loaded as ESM first.
-    await import("jose");
     const { getAuth: getAuthFn } = await import("firebase-admin/auth");
     authFn = getAuthFn;
   }
@@ -91,7 +87,9 @@ async function loadFirebaseAuth() {
 export async function getFirebaseAdminAuth() {
   const getAuthFn = await loadFirebaseAuth();
   if (!firebaseApp) {
-    firebaseApp = initializeApp({ credential: cert(getServiceAccount()) });
+    firebaseApp =
+      getApps().find((app) => app.name === "[DEFAULT]") ??
+      initializeApp({ credential: cert(getServiceAccount()) });
   }
   return getAuthFn(firebaseApp);
 }

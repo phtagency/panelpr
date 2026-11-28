@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { faqItems } from "@/lib/site-content";
 import {
   DEFAULT_SITE_SETTINGS,
   getPublicSiteSettings,
@@ -103,14 +102,7 @@ const structuredData = {
       description:
         "Panel PR places editorial features and PR stories in top-tier magazines and publications worldwide.",
     },
-    {
-      "@type": "FAQPage",
-      mainEntity: faqItems.map(({ question, answer }) => ({
-        "@type": "Question",
-        name: question,
-        acceptedAnswer: { "@type": "Answer", text: answer },
-      })),
-    },
+    { "@type": "FAQPage", mainEntity: [] },
   ],
 };
 
@@ -128,6 +120,17 @@ function StructuredDataContent({ settings }) {
 
       if (item["@type"] === "WebPage") {
         return { ...item, name: settings.browserTitle };
+      }
+
+      if (item["@type"] === "FAQPage") {
+        return {
+          ...item,
+          mainEntity: settings.homeContent.faq.items.map(({ question, answer }) => ({
+            "@type": "Question",
+            name: question,
+            acceptedAnswer: { "@type": "Answer", text: answer },
+          })),
+        };
       }
 
       return item;

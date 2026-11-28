@@ -6,6 +6,7 @@ describe("validateSiteSettings", () => {
     const result = validateSiteSettings(DEFAULT_SITE_SETTINGS);
     expect(result.error).toBeUndefined();
     expect(result.settings).toBeDefined();
+    expect(result.settings.homeContent).toEqual(DEFAULT_SITE_SETTINGS.homeContent);
   });
 
   it("accepts partial payloads merged over defaults", () => {
@@ -13,6 +14,102 @@ describe("validateSiteSettings", () => {
     expect(result.error).toBeUndefined();
     expect(result.settings.siteName).toBe("New Name");
     expect(result.settings.heroTitle).toBe(DEFAULT_SITE_SETTINGS.heroTitle);
+  });
+
+  it("merges partial homepage edits without resetting other content", () => {
+    const result = validateSiteSettings({
+      homeContent: {
+        services: { title: "Updated services" },
+      },
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.settings.homeContent.services.title).toBe("Updated services");
+    expect(result.settings.homeContent.services.items).toEqual(
+      DEFAULT_SITE_SETTINGS.homeContent.services.items,
+    );
+    expect(result.settings.homeContent.faq.items).toEqual(
+      DEFAULT_SITE_SETTINGS.homeContent.faq.items,
+    );
+  });
+
+  it("migrates the legacy hero heading into dark and highlighted lines", () => {
+    const result = validateSiteSettings({
+      heroTitle: "Your Name Deserves a Knowledge Panel.",
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.settings.homeContent.hero.heading).toBe("Your Name Deserves a");
+    expect(result.settings.homeContent.hero.highlight).toBe("Knowledge Panel.");
+  });
+
+  it("rejects unavailable icons and invalid homepage URLs", () => {
+    const service = DEFAULT_SITE_SETTINGS.homeContent.services.items[0];
+    const badIcon = validateSiteSettings({
+      homeContent: {
+        services: { items: [{ ...service, icon: "NotALucideIcon" }] },
+      },
+    });
+    expect(badIcon.error).toContain("Lucide icon library");
+
+    const badUrl = validateSiteSettings({
+      homeContent: {
+        hero: { primaryCtaHref: "javascript:alert(1)" },
+      },
+    });
+    expect(badUrl.error).toContain("primaryCtaHref");
+  });
+
+  it("requires a destination URL for each Digital PR publication", () => {
+    const result = validateSiteSettings({
+      homeContent: {
+        digitalPr: {
+          media: [
+            {
+              ...DEFAULT_SITE_SETTINGS.homeContent.digitalPr.media[0],
+              url: "",
+            },
+          ],
+        },
+      },
+    });
+
+    expect(result.error).toContain("homeContent.digitalPr.media[0].url");
+  });
+
+  it("reports invalid nested fields and permits optional social URLs", () => {
+    const invalidPanel = validateSiteSettings({
+      homeContent: {
+        hero: { panel: { name: 12 } },
+      },
+    });
+    expect(invalidPanel.error).toContain("homeContent.hero.panel.name");
+
+    const optionalUrl = validateSiteSettings({
+      homeContent: {
+        hero: {
+          panel: {
+            socialProfiles: [
+              { id: "profile", label: "Profile", mark: "P" },
+            ],
+          },
+        },
+      },
+    });
+    expect(optionalUrl.error).toBeUndefined();
+    expect(
+      optionalUrl.settings.homeContent.hero.panel.socialProfiles[0].url,
+    ).toBe("");
+  });
+
+  it("requires the recommended pricing package to exist", () => {
+    const result = validateSiteSettings({
+      homeContent: {
+        pricing: { recommendedPackage: "missing-package" },
+      },
+    });
+
+    expect(result.error).toContain("recommendedPackage");
   });
 
   it("rejects non-object input", () => {

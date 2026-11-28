@@ -1,19 +1,18 @@
 import SectionHeading from "@/components/SectionHeading";
-import { faqItems } from "@/lib/site-content";
 
-export default function FaqSection() {
+export default function FaqSection({ content }) {
   return (
     <section id="faq" className="bg-surface-alt py-24 max-md:py-16">
       <div className="mx-auto max-w-[1200px] px-6">
         <SectionHeading
-          label="Frequently Asked Questions"
-          title="Everything you need to know."
-          description="Straight answers to the questions people ask most about Google Knowledge Panels and Digital PR."
+          label={content.label}
+          title={content.title}
+          description={content.description}
         />
         <div className="max-w-[800px]">
-          {faqItems.map(({ question, answer }) => (
+          {content.items.map(({ id, question, answer }) => (
             <details
-              key={question}
+              key={id}
               className="group mb-2.5 overflow-hidden rounded-2xl border border-line bg-surface"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 font-display text-[17px] font-semibold transition-colors hover:text-brand [&::-webkit-details-marker]:hidden">

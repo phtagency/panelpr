@@ -1,37 +1,39 @@
 import LinkButton from "@/components/LinkButton";
-import { bookingUrl } from "@/lib/site-content";
+import { DEFAULT_HOME_CONTENT } from "@/lib/admin/home-content-shared";
 
-export default function FinalCtaSection() {
+export default function FinalCtaSection({
+  content = DEFAULT_HOME_CONTENT.finalCta,
+}) {
   return (
     <section className="pb-0 pt-0">
       <div className="mx-auto max-w-[1200px] px-6">
         <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-brand-dark via-brand to-brand-light px-8 py-20 text-center text-white before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_30%_50%,rgb(255_255_255_/_0.1)_0%,transparent_60%)] before:content-[''] max-sm:py-14">
           <h2 className="relative mx-auto mb-4 max-w-[14em] font-display text-[clamp(2.125rem,5vw,3.5rem)] leading-tight font-extrabold">
-            Search your name. See your panel.
+            {content.title}
           </h2>
           <p className="relative mb-8 text-lg text-white/85">
-            Book a free strategy call with Shovon Ahmed and find out if you
-            qualify for a Google Knowledge Panel.
+            {content.description}
           </p>
           <div className="relative flex flex-wrap justify-center gap-3">
-            <LinkButton
-              href={bookingUrl}
-              variant="gold"
-              className="px-9 py-4 text-base"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Book Your Free Call →
-            </LinkButton>
-            <LinkButton
-              href="https://wa.me/message/EM4EVKXATSS3M1"
-              variant="secondary"
-              className="border-white/30 text-white hover:border-white hover:bg-white/10 hover:text-white"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              WhatsApp Us
-            </LinkButton>
+            {content.buttons.map((button) => {
+              const external = button.href.startsWith("https://");
+              return (
+                <LinkButton
+                  key={button.id}
+                  href={button.href}
+                  variant={button.style === "primary" ? "gold" : "secondary"}
+                  className={
+                    button.style === "primary"
+                      ? "px-9 py-4 text-base"
+                      : "border-white/30 px-9 py-4 text-base text-white hover:border-white hover:bg-white/10 hover:text-white"
+                  }
+                  target={external ? "_blank" : undefined}
+                  rel={external ? "noopener noreferrer" : undefined}
+                >
+                  {button.label}
+                </LinkButton>
+              );
+            })}
           </div>
         </div>
       </div>

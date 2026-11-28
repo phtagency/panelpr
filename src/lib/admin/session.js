@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { metric } from "@vercel/functions";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import {
   ADMIN_SESSION_COOKIE,
   getAdminAuthConfigurationIssue,
@@ -22,6 +23,7 @@ function recordAdminSessionCheck(outcome, startedAt) {
  */
 export const getAdminSession = cache(async () => {
   const startedAt = performance.now();
+  await connection();
 
   if (getAdminAuthConfigurationIssue()) {
     recordAdminSessionCheck("configuration_error", startedAt);
@@ -35,8 +37,14 @@ export const getAdminSession = cache(async () => {
     );
     recordAdminSessionCheck(user ? "authenticated" : "unauthenticated", startedAt);
     return { user, configurationIssue: false };
-  } catch {
-    console.error("Admin session verification failed.");
+  } catch (error) {
+    console.error("Admin session verification failed.", {
+      name: error instanceof Error ? error.name : typeof error,
+      code:
+        typeof error === "object" && error !== null && "code" in error
+          ? error.code
+          : undefined,
+    });
     recordAdminSessionCheck("configuration_error", startedAt);
     return { user: null, configurationIssue: true };
   }

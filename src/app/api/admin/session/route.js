@@ -96,7 +96,13 @@ export async function POST(request) {
     }
 
     recordSessionOutcome("error", startedAt);
-    console.error("Firebase ID token verification failed.");
+    console.error("Firebase ID token verification failed.", {
+      name: error instanceof Error ? error.name : typeof error,
+      code:
+        typeof error === "object" && error !== null && "code" in error
+          ? error.code
+          : undefined,
+    });
     return jsonResponse(
       { error: "Admin authentication could not be verified." },
       500,

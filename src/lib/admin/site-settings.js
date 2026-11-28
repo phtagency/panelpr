@@ -8,7 +8,13 @@ import {
   SITE_SETTING_FIELDS,
   SITE_SETTING_LIMITS,
   isValidLogoUrl,
+  mergeSiteSettings,
 } from "./site-settings-shared";
+import {
+  mergeHomeContent,
+  mergeLegacyHeroContent,
+  validateHomeContent,
+} from "./home-content-shared";
 
 export { DEFAULT_SITE_SETTINGS };
 
@@ -17,7 +23,7 @@ export function validateSiteSettings(input, base = DEFAULT_SITE_SETTINGS) {
     return { error: "Submit site settings as a JSON object." };
   }
 
-  const settings = { ...base };
+  const settings = mergeSiteSettings(base);
 
   for (const key of SITE_SETTING_FIELDS) {
     if (!(key in input)) continue;
@@ -41,6 +47,17 @@ export function validateSiteSettings(input, base = DEFAULT_SITE_SETTINGS) {
       error: "Logo URL must be a site path or a secure HTTPS image URL.",
     };
   }
+
+  let homeContent = settings.homeContent;
+  if (Object.hasOwn(input, "homeContent")) {
+    homeContent = mergeHomeContent(input.homeContent, settings.homeContent);
+  } else if (Object.hasOwn(input, "heroTitle") || Object.hasOwn(input, "heroDescription")) {
+    homeContent = mergeLegacyHeroContent(settings.homeContent, input);
+  }
+
+  const homeValidation = validateHomeContent(homeContent);
+  if (!homeValidation.homeContent) return { error: homeValidation.error };
+  settings.homeContent = homeValidation.homeContent;
 
   return { settings };
 }

@@ -119,7 +119,7 @@ export default function AdminSignIn({ configurationIssue = false }) {
             Manage your brand, site content, and publishing workflow in one
             focused workspace.
           </p>
-          <div className="mt-10 grid max-w-lg gap-3">
+          {/* <div className="mt-10 grid max-w-lg gap-3">
             {benefits.map(([Icon, title, description]) => (
               <div
                 key={title}
@@ -136,7 +136,7 @@ export default function AdminSignIn({ configurationIssue = false }) {
                 </span>
               </div>
             ))}
-          </div>
+          </div> */}
         </div>
 
         <p className="relative text-sm text-white/70">

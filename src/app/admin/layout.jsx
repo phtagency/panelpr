@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
 import AuthProvider from "@/context/AuthProvider";
 import { getAdminSession } from "@/lib/admin/session";
 import AdminBootScreen from "./AdminBootScreen";
@@ -32,19 +31,11 @@ async function AdminGate({ children }) {
   );
 }
 
-async function MetadataConnection() {
-  await connection();
-  return null;
-}
-
 export default function AdminLayout({ children }) {
   return (
     <div className="admin-shell min-h-screen bg-page text-ink">
       <Suspense fallback={<AdminBootScreen />}>
         <AdminGate>{children}</AdminGate>
-      </Suspense>
-      <Suspense fallback={null}>
-        <MetadataConnection />
       </Suspense>
     </div>
   );

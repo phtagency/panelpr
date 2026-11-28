@@ -63,7 +63,7 @@ export async function PUT(request) {
     }
 
     const bodyText = await request.text();
-    if (bodyText.length > 16_000) {
+    if (new TextEncoder().encode(bodyText).byteLength > 512_000) {
       recordSettingsMetric("writes", "denied", startedAt);
       return jsonResponse({ error: "The settings request is too large." }, 413);
     }

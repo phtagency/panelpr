@@ -1,51 +1,22 @@
 import SectionHeading from "@/components/SectionHeading";
-import { DocumentIcon, PanelIcon } from "@/components/Icons";
+import { CircleHelp } from "lucide-react";
+import { LUCIDE_ICONS } from "@/lib/lucide-icons";
 
-const services = [
-  {
-    tag: "Core Service",
-    title: "Google Knowledge Panel",
-    description:
-      "The info box that appears when someone searches your name or brand on Google — your verified, authoritative digital identity.",
-    items: [
-      "Entity research and eligibility assessment",
-      "Wikipedia, Wikidata and structured data",
-      "Schema markup and Knowledge Graph signals",
-      "Claim, verify and edit the panel",
-      "Monitoring and lifetime guarantee",
-    ],
-    featured: true,
-    Icon: PanelIcon,
-  },
-  {
-    tag: "Authority Builder",
-    title: "Digital PR",
-    description:
-      "Third-party coverage in top-tier publications that proves you are notable, ranks for your name, and strengthens every entity signal.",
-    items: [
-      "Editorial features in major magazines",
-      "Press releases and media placements",
-      "Founder and brand storytelling",
-      "Reputation building in search results",
-    ],
-    featured: false,
-    Icon: DocumentIcon,
-  },
-];
-
-export default function ServicesSection() {
+export default function ServicesSection({ content }) {
   return (
     <section id="services" className="py-24 max-md:py-16">
       <div className="mx-auto max-w-[1200px] px-6">
         <SectionHeading
-          label="What We Do"
-          title="Two services. One credible presence."
-          description="Google trusts what the web agrees on. Panel PR builds the entity signals and media authority that make you the definitive result when someone searches your name."
+          label={content.label}
+          title={content.title}
+          description={content.description}
         />
-        <div className="grid grid-cols-2 gap-6 max-[860px]:grid-cols-1">
-          {services.map(({ tag, title, description, items, featured, Icon }) => (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {content.items.map(({ id, tag, title, description, bullets, featured, icon }) => {
+            const Icon = LUCIDE_ICONS[icon] ?? CircleHelp;
+            return (
             <article
-              key={title}
+              key={id}
               className={`group relative overflow-hidden rounded-3xl border p-9 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_24px_48px_-16px_rgb(109_40_217_/_0.12)] max-sm:p-7 ${
                 featured
                   ? "border-transparent bg-gradient-to-br from-brand-dark to-brand text-white"
@@ -81,9 +52,9 @@ export default function ServicesSection() {
                 {description}
               </p>
               <ul>
-                {items.map((item) => (
+                {bullets.map((item, index) => (
                   <li
-                    key={item}
+                    key={`${id}-${index}`}
                     className="flex items-start gap-2.5 py-1.5 text-[15px]"
                   >
                     <span
@@ -99,7 +70,8 @@ export default function ServicesSection() {
                 ))}
               </ul>
             </article>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>
