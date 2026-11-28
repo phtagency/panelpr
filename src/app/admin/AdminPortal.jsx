@@ -285,16 +285,14 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
         });
         const payload = await response.json();
         if (!response.ok) {
-          throw new Error(payload.error || "Site settings could not be loaded.");
+          throw new Error("Settings request failed.");
         }
         setSettings(payload.settings);
         setIsSettingsReady(true);
       } catch (error) {
         if (!controller.signal.aborted) {
           setSettingsError(
-            error instanceof Error
-              ? error.message
-              : "Site settings could not be loaded.",
+            "We couldn't load your site settings. Please try again later.",
           );
         }
       } finally {
@@ -325,16 +323,14 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
       });
       const payload = await response.json();
       if (!response.ok) {
-        throw new Error(payload.error || "Site settings could not be saved.");
+        throw new Error("Settings request failed.");
       }
 
       setSettings(payload.settings);
       setSettingsSaved(true);
     } catch (error) {
       setSettingsError(
-        error instanceof Error
-          ? error.message
-          : "Site settings could not be saved.",
+        "We couldn't save your changes. Please try again later.",
       );
     } finally {
       setIsSavingSettings(false);
@@ -379,7 +375,14 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
       const payload = await response.json();
 
       if (!response.ok) {
-        throw new Error(payload.error || "Google sign-in could not be verified.");
+        setErrorMessage(
+          response.status === 403
+            ? "This Google account doesn't have access to the admin dashboard. Please use an approved account."
+            : response.status === 401
+              ? "Your sign-in has expired. Please try again."
+              : "We couldn't complete sign-in. Please try again later.",
+        );
+        return;
       }
 
       signedInUser = {
@@ -389,9 +392,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
       signedIn = true;
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Google sign-in could not be completed. Please try again.",
+        "We couldn't complete sign-in. Please try again or contact the site administrator.",
       );
     } finally {
       setIsSigningIn(false);
@@ -412,17 +413,14 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
         method: "DELETE",
         credentials: "same-origin",
       });
-      const payload = await response.json();
       if (!response.ok) {
-        throw new Error(payload.error || "Sign out could not be completed.");
+        throw new Error("Sign-out request failed.");
       }
       setUser(null);
       router.refresh();
     } catch (error) {
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Sign out could not be completed. Please try again.",
+        "We couldn't sign you out completely. Please refresh the page and try again.",
       );
     } finally {
       setIsSigningOut(false);
@@ -518,9 +516,12 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                 className="mt-7 rounded-2xl border border-accent/30 bg-accent/10 p-4 text-sm leading-relaxed text-ink-secondary"
               >
                 <p className="font-semibold text-ink">
-                  Admin setup is required
+                  Admin sign-in is temporarily unavailable
                 </p>
-                <p className="mt-1">{configurationIssue}</p>
+                <p className="mt-1">
+                  Please try again later or contact the site administrator for
+                  help.
+                </p>
               </div>
             ) : null}
 
@@ -548,8 +549,8 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                 ◈
               </span>
               <p className="text-xs leading-relaxed text-muted">
-                Access is restricted by active administrator records in MongoDB.
-                Google sign-in uses a secure, HTTP-only session.
+                Access is limited to approved administrators. Use the Google
+                account linked to your admin access.
               </p>
             </div>
             <Link

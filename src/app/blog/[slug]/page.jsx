@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
+import { connection } from "next/server";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getPublishedBlogPost } from "@/lib/admin/blog";
@@ -24,6 +26,11 @@ export async function generateMetadata({ params }) {
       authors: [post.author],
     },
   };
+}
+
+async function MetadataConnection() {
+  await connection();
+  return null;
 }
 
 function formatDate(value) {
@@ -79,18 +86,35 @@ function BlogPostContent({ post }) {
   );
 }
 
-export default async function BlogPostPage({ params }) {
+async function BlogPostData({ params }) {
   const post = await getPostFromParams(params);
   if (!post) notFound();
   if (post.redirectTo) permanentRedirect(`/blog/${post.redirectTo}`);
 
+  return <BlogPostContent post={post} />;
+}
+
+function BlogPostLoading() {
+  return (
+    <div className="mx-auto max-w-[800px] px-6 py-24 text-sm text-muted">
+      Loading article…
+    </div>
+  );
+}
+
+export default function BlogPostPage({ params }) {
   return (
     <>
       <SiteHeader />
       <main className="min-h-[65vh] bg-page">
-        <BlogPostContent post={post} />
+        <Suspense fallback={<BlogPostLoading />}>
+          <BlogPostData params={params} />
+        </Suspense>
       </main>
       <SiteFooter />
+      <Suspense fallback={null}>
+        <MetadataConnection />
+      </Suspense>
     </>
   );
 }

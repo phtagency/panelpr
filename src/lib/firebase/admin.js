@@ -95,7 +95,7 @@ export function getFirebaseAdminAuth() {
   return getAuth(app);
 }
 
-function isGoogleIdentity(identity) {
+export function isGoogleIdentity(identity) {
   return (
     typeof identity.email === "string" &&
     identity.email_verified === true &&

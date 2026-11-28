@@ -1,5 +1,7 @@
+import { metric } from "@vercel/functions";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import AdminPortal from "./AdminPortal";
 import {
   ADMIN_SESSION_COOKIE,
@@ -12,8 +14,18 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-async function AdminContent() {
-  let configurationIssue = getAdminAuthConfigurationIssue();
+function recordAdminPageCheck(outcome, startedAt) {
+  metric("admin.auth.page_session_checks", 1, { outcome });
+  metric(
+    "admin.auth.page_session_check_duration_ms",
+    performance.now() - startedAt,
+    { outcome },
+  );
+}
+
+async function getAdminPageData() {
+  const startedAt = performance.now();
+  let configurationIssue = Boolean(getAdminAuthConfigurationIssue());
   let adminUser = null;
 
   if (!configurationIssue) {
@@ -24,10 +36,24 @@ async function AdminContent() {
       );
     } catch {
       console.error("Admin session verification failed.");
-      configurationIssue =
-        "Admin services could not be reached. Check the Firebase and MongoDB connections, then try again.";
+      configurationIssue = true;
     }
   }
+
+  recordAdminPageCheck(
+    configurationIssue
+      ? "configuration_error"
+      : adminUser
+        ? "authenticated"
+        : "unauthenticated",
+    startedAt,
+  );
+
+  return { adminUser, configurationIssue };
+}
+
+async function AdminContent() {
+  const { adminUser, configurationIssue } = await getAdminPageData();
 
   return (
     <AdminPortal
@@ -45,10 +71,20 @@ function AdminLoading() {
   );
 }
 
+async function MetadataConnection() {
+  await connection();
+  return null;
+}
+
 export default function AdminPage() {
   return (
-    <Suspense fallback={<AdminLoading />}>
-      <AdminContent />
-    </Suspense>
+    <>
+      <Suspense fallback={<AdminLoading />}>
+        <AdminContent />
+      </Suspense>
+      <Suspense fallback={null}>
+        <MetadataConnection />
+      </Suspense>
+    </>
   );
 }
