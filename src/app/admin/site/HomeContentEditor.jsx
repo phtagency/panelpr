@@ -68,7 +68,7 @@ function EditorField({ field: definition, value, id, onChange }) {
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="mt-2 w-full rounded-control border border-line bg-page px-4 py-3 text-sm text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
+          className="mt-2 w-full rounded-control border border-line bg-page px-4 py-3 text-sm text-ink outline-none"
         >
           {definition.options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -548,7 +548,7 @@ export default function HomeContentEditor({ content, onChange }) {
             onChange={(event) =>
               updateSection("pricing", "recommendedPackage", event.target.value)
             }
-            className="mt-2 w-full rounded-control border border-line bg-page px-4 py-3 text-sm text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/10"
+            className="mt-2 w-full rounded-control border border-line bg-page px-4 py-3 text-sm text-ink outline-none"
           >
             <option value="">No recommendation</option>
             {content.pricing.packages.map((plan) => (

@@ -26,7 +26,7 @@ export default function Field({
     .filter(Boolean)
     .join(" ");
 
-  const controlClass = `mt-2 w-full rounded-control border bg-page px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-brand focus:ring-4 focus:ring-brand/10 ${
+  const controlClass = `mt-2 w-full rounded-control border bg-page px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted/70 ${
     error ? "border-danger/60" : "border-line"
   }`;
 

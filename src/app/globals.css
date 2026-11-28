@@ -213,6 +213,10 @@ a {
   border-radius: 4px;
 }
 
+.admin-shell :is(input, textarea, select, [contenteditable="true"]):focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

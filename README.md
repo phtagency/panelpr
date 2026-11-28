@@ -109,9 +109,10 @@ The dashboard is at `/admin`, dark-only by default (a light theme toggle is avai
 The site editor stores homepage sections in the `site_settings` document.
 Headings, descriptions, repeatable cards and lists can be edited and reordered;
 service and entity cards use a shared Lucide icon picker, while showcase and
-publication images are selected from the Cloudinary media library. Pricing
-packages support a single Recommended badge. Saving validates and publishes
-the complete content document together.
+publication logos are selected from the Cloudinary media library. The homepage
+has an editable publication name strip and a separate Digital PR logo section
+with a title and link per entry. Pricing packages support a single Recommended
+badge. Saving validates and publishes the complete content document together.
 
 ### Authentication & authorization
 
