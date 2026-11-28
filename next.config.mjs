@@ -3,6 +3,12 @@ const nextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "res.cloudinary.com" },
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -14,3 +20,4 @@ const nextConfig = {
 };
 
 export default nextConfig;
+

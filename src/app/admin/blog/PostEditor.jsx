@@ -1,9 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import { Eye, ExternalLink, PenLine, Save, Send } from "lucide-react";
+import { Eye, ExternalLink, Image as ImageIcon, PenLine, Save, Send, Trash } from "lucide-react";
 import ArticleBody from "@/components/ArticleBody";
+import MediaPickerDialog from "@/components/media/MediaPickerDialog";
 import Alert from "@/components/ui/Alert";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -12,6 +14,7 @@ import Dialog from "@/components/ui/Dialog";
 import Field from "@/components/ui/Field";
 import SaveBar from "@/components/ui/SaveBar";
 import { useToast } from "@/components/ui/Toast";
+import { buildDeliveryUrl } from "@/lib/cloudinary/shared";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import RichTextEditor from "./RichTextEditor";
 
@@ -46,6 +49,9 @@ export default function PostEditor({ initialPost = null, postId = null }) {
     slug: initialPost?.slug ?? "",
     excerpt: initialPost?.excerpt ?? "",
     content: initialPost?.content ?? "",
+    imageUrl: initialPost?.imageUrl ?? "",
+    imageAlt: initialPost?.imageAlt ?? "",
+    imagePublicId: initialPost?.imagePublicId ?? "",
   });
   const [baseline, setBaseline] = useState(post);
   const [status, setStatus] = useState(initialPost?.status ?? "draft");
@@ -55,6 +61,7 @@ export default function PostEditor({ initialPost = null, postId = null }) {
   const [error, setError] = useState("");
   const [preview, setPreview] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
   const [slugTouched, setSlugTouched] = useState(Boolean(initialPost?.slug));
 
   const dirty = useMemo(
@@ -87,6 +94,17 @@ export default function PostEditor({ initialPost = null, postId = null }) {
     });
   }
 
+  function setCover(media) {
+    setError("");
+    setPost((current) => ({
+      ...current,
+      imageUrl: media?.url ?? "",
+      imagePublicId: media?.publicId ?? "",
+      imageAlt: media?.alt ?? "",
+    }));
+    setCoverOpen(false);
+  }
+
   async function save(nextStatus) {
     if (!canSave) {
       setError("Add a title, an excerpt and some article content before saving.");
@@ -113,6 +131,9 @@ export default function PostEditor({ initialPost = null, postId = null }) {
             excerpt: post.excerpt,
             content: post.content,
             status: nextStatus,
+            imageUrl: post.imageUrl,
+            imageAlt: post.imageAlt,
+            imagePublicId: post.imagePublicId,
           },
         }),
       });
@@ -127,6 +148,9 @@ export default function PostEditor({ initialPost = null, postId = null }) {
         slug: saved.slug,
         excerpt: saved.excerpt,
         content: saved.content,
+        imageUrl: saved.imageUrl ?? "",
+        imageAlt: saved.imageAlt ?? "",
+        imagePublicId: saved.imagePublicId ?? "",
       };
       setPost(next);
       setBaseline(next);
@@ -284,6 +308,69 @@ export default function PostEditor({ initialPost = null, postId = null }) {
         </Card>
 
         <Card>
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+                Cover image
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Shown on the blog index and in social previews.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={ImageIcon}
+                onClick={() => setCoverOpen(true)}
+              >
+                {post.imageUrl ? "Change" : "Choose image"}
+              </Button>
+              {post.imageUrl ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={Trash}
+                  onClick={() => setCover(null)}
+                >
+                  Remove
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          {post.imageUrl ? (
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
+              <div className="overflow-hidden rounded-control border border-line bg-panel-raised">
+                <Image
+                  src={buildDeliveryUrl(post.imageUrl, { width: 640, height: 360 })}
+                  alt={post.imageAlt || "Cover image"}
+                  width={640}
+                  height={360}
+                  unoptimized
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <Field
+                id="cover-alt"
+                label="Cover alt text"
+                value={post.imageAlt}
+                onChange={(value) => update("imageAlt", value)}
+                maxLength={200}
+                help="Describe the image for screen readers and social previews."
+              />
+            </div>
+          ) : (
+            <div className="rounded-control border border-dashed border-line px-4 py-8 text-center">
+              <ImageIcon size={20} className="mx-auto text-muted" aria-hidden="true" />
+              <p className="mt-2 text-sm text-muted">
+                No cover image yet — social previews will use the site default.
+              </p>
+            </div>
+          )}
+        </Card>
+
+        <Card>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
               {preview ? "Preview" : "Content"}
@@ -417,6 +504,15 @@ export default function PostEditor({ initialPost = null, postId = null }) {
           </p>
         ) : null}
       </Dialog>
+
+      <MediaPickerDialog
+        open={coverOpen}
+        onClose={() => setCoverOpen(false)}
+        onSelect={setCover}
+        title="Choose a cover image"
+        description="Cover images appear on the blog index and in social previews."
+        confirmLabel="Use as cover"
+      />
     </div>
   );
 }

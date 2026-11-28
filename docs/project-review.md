@@ -825,13 +825,14 @@ Implemented in this pass (dashboard-only design work, plus the non-design safety
 | Same-origin checks, sanitizer, role guards | ✅ | unchanged |
 | Sign-in rate limiting | ⛔ not started (needs KV/Upstash) | — |
 | `checkRevoked` removed / revocation cache | ⛔ still verifies with Firebase each request | — |
-| Post images + Cloudinary media library | ⛔ needs a Cloudinary account and sanitizer changes | — |
+| Cloudinary media library (`/admin/media`), reusable images | ✅ needs `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | `src/lib/admin/media.js`, `src/lib/cloudinary/*`, `src/app/admin/media/*`, `src/components/media/MediaPickerDialog.jsx` |
+| Post images: toolbar insert, cover image, `og:image`, CDN transforms, sanitizer allow-list | ✅ | `RichTextEditor.jsx`, `PostEditor.jsx`, `src/lib/admin/blog.js`, `blog/*` |
 | Cursor pagination for users | ⛔ still `skip`-based | — |
 | Autosave drafts | ⛔ deliberate: creates posts unexpectedly | — |
 | Light admin theme | ⛔ tokens are ready (`--panel`, `--chrome`, …) but no toggle | — |
 | Tests + CI | ⛔ no runner wired yet | — |
 
-New files: `src/components/ui/*`, `src/components/ArticleBody.jsx`, `src/lib/format.js`, `src/lib/admin/{session,metrics,site-settings-shared}.js`, `src/app/admin/{layout,AdminShell,AdminSignIn,AdminBootScreen,Overview,error,loading,not-found}.jsx`, `src/app/admin/{site,blog,users,no-access}/**`, `src/app/{sitemap.js,robots.js,not-found.jsx,opengraph-image.jsx}`.
+New files: `src/components/ui/*`, `src/components/ArticleBody.jsx`, `src/components/media/MediaPickerDialog.jsx`, `src/lib/format.js`, `src/lib/media/upload.js`, `src/lib/cloudinary/{shared,config}.js`, `src/lib/admin/{session,metrics,media,site-settings-shared}.js`, `src/app/admin/{layout,AdminShell,AdminSignIn,AdminBootScreen,Overview,error,loading,not-found}.jsx`, `src/app/admin/{site,blog,media,users,no-access}/**`, `src/app/api/admin/media/**`, `src/app/{sitemap.js,robots.js,not-found.jsx,opengraph-image.jsx}`.
 
 Removed: `AdminPortal.jsx`, `AdminBlog.jsx`, `AdminUsers.jsx`, `on package-lock.json`.
 

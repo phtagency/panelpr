@@ -29,11 +29,41 @@ function sanitizeBlogHtml(content) {
       "li",
       "a",
       "hr",
+      "figure",
+      "figcaption",
+      "img",
     ],
-    allowedAttributes: { a: ["href"] },
+    allowedAttributes: {
+      a: ["href"],
+      img: ["src", "alt", "width", "height", "loading"],
+    },
     allowedSchemes: ["http", "https", "mailto"],
+    allowedSchemesByTag: { img: ["https"] },
     allowProtocolRelative: false,
+    transformTags: {
+      img: (tagName, attribs) => ({
+        tagName,
+        attribs: {
+          ...attribs,
+          alt: attribs.alt ?? "",
+          loading: "lazy",
+        },
+      }),
+    },
   });
+}
+
+function isValidCoverImageUrl(value) {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 2048) return false;
+
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
 }
 
 function escapeHtml(value) {
@@ -68,6 +98,9 @@ function toPublicPost(post) {
     previousSlugs: Array.isArray(post.slugHistory) ? post.slugHistory : [],
     status: post.status,
     author: post.author,
+    imageUrl: post.imageUrl ?? "",
+    imageAlt: post.imageAlt ?? "",
+    imagePublicId: post.imagePublicId ?? "",
     publishedAt: post.publishedAt?.toISOString() ?? null,
     updatedAt: post.updatedAt?.toISOString() ?? null,
   };
@@ -81,6 +114,8 @@ function toBlogListItem(post) {
     excerpt: post.excerpt,
     status: post.status,
     author: post.author,
+    imageUrl: post.imageUrl ?? "",
+    imagePublicId: post.imagePublicId ?? "",
     publishedAt: post.publishedAt?.toISOString() ?? null,
     updatedAt: post.updatedAt?.toISOString() ?? null,
   };
@@ -104,7 +139,7 @@ export function validateBlogPost(input) {
     return { error: "Submit a blog post." };
   }
 
-  const { title, excerpt, content, status } = input;
+  const { title, excerpt, content, status, imageUrl, imageAlt, imagePublicId } = input;
   if (typeof title !== "string" || !title.trim() || title.trim().length > 140) {
     return { error: "Title must be between 1 and 140 characters." };
   }
@@ -151,6 +186,27 @@ export function validateBlogPost(input) {
     };
   }
 
+  let normalizedImageUrl = "";
+  if (imageUrl !== undefined && imageUrl !== null && imageUrl !== "") {
+    if (isValidCoverImageUrl(imageUrl)) {
+      normalizedImageUrl = imageUrl.trim();
+    } else {
+      return {
+        error: "The cover image must be a secure https image URL.",
+      };
+    }
+  }
+
+  const normalizedImageAlt =
+    typeof imageAlt === "string" ? imageAlt.trim().slice(0, 200) : "";
+  const normalizedImagePublicId =
+    normalizedImageUrl &&
+    typeof imagePublicId === "string" &&
+    imagePublicId.trim() &&
+    imagePublicId.trim().length <= 300
+      ? imagePublicId.trim()
+      : "";
+
   return {
     post: {
       title: title.trim(),
@@ -159,6 +215,9 @@ export function validateBlogPost(input) {
       content: safeContent,
       contentFormat: "html",
       status,
+      imageUrl: normalizedImageUrl,
+      imageAlt: normalizedImageAlt,
+      imagePublicId: normalizedImagePublicId,
     },
   };
 }

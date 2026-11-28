@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import ArticleBody from "@/components/ArticleBody";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import { buildDeliveryUrl } from "@/lib/cloudinary/shared";
 import { getPublishedBlogPost } from "@/lib/admin/blog";
 
 async function getPostFromParams(params) {
@@ -26,13 +28,15 @@ export async function generateMetadata({ params }) {
       publishedTime: post.publishedAt,
       authors: [post.author],
       url: `/blog/${post.slug}`,
-      images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
+      images: post.imageUrl
+        ? [{ url: post.imageUrl, alt: post.imageAlt || post.title }]
+        : [{ url: "/opengraph-image", width: 1200, height: 630 }],
     },
     twitter: {
       card: "summary_large_image",
       title: post.title,
       description: post.excerpt,
-      images: ["/opengraph-image"],
+      images: post.imageUrl ? [post.imageUrl] : ["/opengraph-image"],
     },
   };
 }
@@ -72,6 +76,19 @@ function BlogPostContent({ post }) {
         </p>
         <p className="mt-6 text-sm text-muted">By {post.author}</p>
       </header>
+      {post.imageUrl ? (
+        <div className="mt-9 overflow-hidden rounded-2xl border border-line bg-surface-alt">
+          <Image
+            src={buildDeliveryUrl(post.imageUrl, { width: 1200, height: 675 })}
+            alt={post.imageAlt || post.title}
+            width={1200}
+            height={675}
+            unoptimized
+            priority
+            className="h-auto w-full object-cover"
+          />
+        </div>
+      ) : null}
       <ArticleBody html={post.content} className="mt-9" />
       <div className="mt-14 rounded-3xl bg-brand-bg p-7 sm:p-9">
         <p className="font-display text-xl font-bold text-ink">

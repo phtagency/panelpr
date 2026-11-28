@@ -1,10 +1,30 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { List, ListOrdered, Minus, Quote, Redo2, Undo2 } from "lucide-react";
+import {
+  Image as ImageIcon,
+  List,
+  ListOrdered,
+  Minus,
+  Quote,
+  Redo2,
+  Undo2,
+} from "lucide-react";
 import Button from "@/components/ui/Button";
 import Dialog from "@/components/ui/Dialog";
 import Field from "@/components/ui/Field";
+import MediaPickerDialog from "@/components/media/MediaPickerDialog";
+
+function escapeText(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function escapeAttribute(value) {
+  return escapeText(value).replace(/"/g, "&quot;");
+}
 
 const markTools = [
   { command: "bold", label: "Bold", text: "B", className: "font-bold" },
@@ -38,6 +58,7 @@ export default function RichTextEditor({ initialHtml, onChange }) {
   const [linkUrl, setLinkUrl] = useState("");
   const [linkText, setLinkText] = useState("");
   const [linkError, setLinkError] = useState("");
+  const [mediaOpen, setMediaOpen] = useState(false);
 
   useEffect(() => {
     if (editorRef.current) {
@@ -93,14 +114,11 @@ export default function RichTextEditor({ initialHtml, onChange }) {
     if (hasSelection) {
       document.execCommand("createLink", false, url);
     } else {
-      const label = (linkText.trim() || url)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
+      const label = escapeText(linkText.trim() || url);
       document.execCommand(
         "insertHTML",
         false,
-        `<a href="${url.replace(/"/g, "&quot;")}">${label}</a>`,
+        `<a href="${escapeAttribute(url)}">${label}</a>`,
       );
     }
 
@@ -109,6 +127,22 @@ export default function RichTextEditor({ initialHtml, onChange }) {
     setLinkUrl("");
     setLinkText("");
     setLinkError("");
+  }
+
+  function insertImage(media) {
+    if (!media?.url) return;
+
+    const alt = media.alt || "";
+    editorRef.current?.focus();
+    document.execCommand(
+      "insertHTML",
+      false,
+      `<figure><img src="${escapeAttribute(media.url)}" alt="${escapeAttribute(alt)}" loading="lazy">${
+        alt ? `<figcaption>${escapeText(alt)}</figcaption>` : ""
+      }</figure><p><br></p>`,
+    );
+    emitChange();
+    setMediaOpen(false);
   }
 
   return (
@@ -209,6 +243,16 @@ export default function RichTextEditor({ initialHtml, onChange }) {
           </button>
           <button
             type="button"
+            title="Insert image"
+            aria-label="Insert image"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setMediaOpen(true)}
+            className={toolbarButtonClass}
+          >
+            <ImageIcon size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             title="Undo"
             aria-label="Undo"
             onMouseDown={(event) => event.preventDefault()}
@@ -290,6 +334,15 @@ export default function RichTextEditor({ initialHtml, onChange }) {
           />
         </div>
       </Dialog>
+
+      <MediaPickerDialog
+        open={mediaOpen}
+        onClose={() => setMediaOpen(false)}
+        onSelect={insertImage}
+        title="Insert an image"
+        confirmLabel="Insert image"
+      />
     </div>
   );
 }
+

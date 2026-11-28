@@ -9,6 +9,7 @@ import {
   Command,
   ExternalLink,
   FileText,
+  Image as ImageIcon,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -29,7 +30,10 @@ const navGroups = [
   },
   {
     label: "Content",
-    items: [{ href: "/admin/blog", label: "Blog posts", icon: FileText }],
+    items: [
+      { href: "/admin/blog", label: "Blog posts", icon: FileText },
+      { href: "/admin/media", label: "Media", icon: ImageIcon },
+    ],
   },
   {
     label: "Site",
@@ -46,6 +50,7 @@ const navGroups = [
 const pageTitles = [
   ["/admin/blog/new", "New post"],
   ["/admin/blog", "Blog posts"],
+  ["/admin/media", "Media"],
   ["/admin/site", "Site content"],
   ["/admin/users", "Users"],
   ["/admin/no-access", "Access"],

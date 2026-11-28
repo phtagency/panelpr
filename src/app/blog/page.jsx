@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import { buildDeliveryUrl } from "@/lib/cloudinary/shared";
 import { listPublishedBlogPosts } from "@/lib/admin/blog";
 
 export const metadata = {
@@ -56,28 +58,45 @@ async function BlogIndexContent() {
           {posts.map((post) => (
             <article
               key={post.id}
-              className="flex flex-col rounded-3xl border border-line bg-surface p-7 transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-lg sm:p-8"
+              className="flex flex-col overflow-hidden rounded-3xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-lg"
             >
-              <p className="text-xs font-semibold tracking-wide text-brand uppercase">
-                {formatDate(post.publishedAt)}
-              </p>
-              <h2 className="mt-4 font-display text-2xl font-bold tracking-tight">
+              {post.imageUrl ? (
+                <div className="aspect-[16/9] w-full bg-surface-alt">
+                  <Image
+                    src={buildDeliveryUrl(post.imageUrl, {
+                      width: 800,
+                      height: 450,
+                    })}
+                    alt={post.imageAlt || post.title}
+                    width={800}
+                    height={450}
+                    unoptimized
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              ) : null}
+              <div className="flex flex-1 flex-col p-7 sm:p-8">
+                <p className="text-xs font-semibold tracking-wide text-brand uppercase">
+                  {formatDate(post.publishedAt)}
+                </p>
+                <h2 className="mt-4 font-display text-2xl font-bold tracking-tight">
+                  <Link
+                    href={`/blog/${post.slug}`}
+                    className="transition-colors hover:text-brand"
+                  >
+                    {post.title}
+                  </Link>
+                </h2>
+                <p className="mt-4 flex-1 text-sm leading-relaxed text-ink-secondary">
+                  {post.excerpt}
+                </p>
                 <Link
                   href={`/blog/${post.slug}`}
-                  className="transition-colors hover:text-brand"
+                  className="mt-7 inline-flex w-fit items-center gap-2 text-sm font-semibold text-brand hover:gap-3"
                 >
-                  {post.title}
+                  Read article <span aria-hidden="true">→</span>
                 </Link>
-              </h2>
-              <p className="mt-4 flex-1 text-sm leading-relaxed text-ink-secondary">
-                {post.excerpt}
-              </p>
-              <Link
-                href={`/blog/${post.slug}`}
-                className="mt-7 inline-flex w-fit items-center gap-2 text-sm font-semibold text-brand hover:gap-3"
-              >
-                Read article <span aria-hidden="true">→</span>
-              </Link>
+              </div>
             </article>
           ))}
         </div>

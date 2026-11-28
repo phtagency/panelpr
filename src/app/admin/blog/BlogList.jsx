@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { ExternalLink, FileText, PenLine, Search, Trash } from "lucide-react";
 import Badge from "@/components/ui/Badge";
@@ -9,6 +10,7 @@ import ButtonLink from "@/components/ui/ButtonLink";
 import Dialog from "@/components/ui/Dialog";
 import EmptyState from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
+import { buildDeliveryUrl } from "@/lib/cloudinary/shared";
 import { formatRelativeTime } from "@/lib/format";
 
 const statusFilters = [
@@ -155,8 +157,24 @@ export default function BlogList({ initialPosts, counts, role }) {
                 className="rounded-card border border-line bg-panel p-4 transition hover:border-brand/25 sm:p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    {post.imageUrl ? (
+                      <div className="hidden h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-line bg-panel-raised sm:block">
+                        <Image
+                          src={buildDeliveryUrl(post.imageUrl, {
+                            width: 240,
+                            height: 160,
+                          })}
+                          alt=""
+                          width={240}
+                          height={160}
+                          unoptimized
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ) : null}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={post.status === "published" ? "success" : "warning"}>
                         {post.status === "published" ? "Published" : "Draft"}
                       </Badge>
@@ -178,6 +196,7 @@ export default function BlogList({ initialPosts, counts, role }) {
                         {post.excerpt}
                       </p>
                     ) : null}
+                    </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
