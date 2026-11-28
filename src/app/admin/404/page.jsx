@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function AdminAccessPage() {
   return (
-    <main className="grid min-h-screen place-items-center bg-page px-6 py-16 text-ink">
+    <main className="admin-shell grid min-h-screen place-items-center bg-page px-6 py-16 text-ink">
       <section className="w-full max-w-lg rounded-3xl border border-line bg-surface p-8 text-center shadow-sm sm:p-10">
         <p className="text-sm font-semibold text-brand">Panel PR dashboard</p>
         <h1 className="mt-3 font-display text-3xl font-bold">

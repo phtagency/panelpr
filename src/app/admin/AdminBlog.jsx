@@ -324,7 +324,7 @@ export default function AdminBlog() {
       </div>
 
       {error ? (
-        <p role="alert" className="mb-5 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <p role="alert" className="mb-5 rounded-xl border border-red-400/20 bg-red-950/40 px-4 py-3 text-sm text-red-200">
           {error}
         </p>
       ) : null}
@@ -339,7 +339,7 @@ export default function AdminBlog() {
           <div className="mb-5 flex items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-bold">
-                {isEditor ? "Available articles" : "Your articles"}
+                {isEditor ? "Available articles" : "All articles"}
               </h2>
               <p className="mt-1 text-xs text-muted">
                 {posts.length} {posts.length === 1 ? "post" : "posts"}
@@ -348,6 +348,7 @@ export default function AdminBlog() {
             <Link
               href="/blog"
               target="_blank"
+              rel="noopener noreferrer"
               className="text-xs font-semibold text-brand hover:underline"
             >
               View blog ↗
@@ -383,7 +384,7 @@ export default function AdminBlog() {
                     <button
                       type="button"
                       onClick={() => removePost(item.id)}
-                      className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-muted transition hover:bg-red-50 hover:text-red-700"
+                      className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-muted transition hover:bg-red-950/40 hover:text-red-300"
                       aria-label={`Delete ${item.title}`}
                     >
                       Delete
@@ -393,6 +394,7 @@ export default function AdminBlog() {
                     <Link
                       href={`/blog/${item.slug}`}
                       target="_blank"
+                      rel="noopener noreferrer"
                       className="mt-3 inline-flex text-xs font-semibold text-brand hover:underline"
                     >
                       Open article ↗
@@ -403,9 +405,11 @@ export default function AdminBlog() {
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-line p-6 text-center">
-              <p className="text-sm font-semibold">Your blog starts here</p>
+              <p className="text-sm font-semibold">
+                {isEditor ? "No editable articles yet" : "No articles yet"}
+              </p>
               <p className="mt-1 text-xs leading-relaxed text-muted">
-                Create a draft or publish your first article.
+                Create a draft or publish an article to get started.
               </p>
             </div>
           )}

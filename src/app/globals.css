@@ -44,6 +44,27 @@
   --mint-bg: #0d2818;
 }
 
+.admin-shell {
+  color-scheme: dark;
+  --page: #0a0d13;
+  --surface: #111722;
+  --surface-alt: #182130;
+  --ink: #f3f5f8;
+  --ink-secondary: #bbc4d2;
+  --muted: #8893a5;
+  --line: #273244;
+  --line-light: #202a39;
+  --brand: #a78bfa;
+  --brand-light: #c4b5fd;
+  --brand-dark: #7c3aed;
+  --brand-bg: #241d3d;
+  --brand-ink: #0a0d13;
+  --accent: #fbbf24;
+  --accent-dark: #f59e0b;
+  --mint: #34d399;
+  --mint-bg: #102b23;
+}
+
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);

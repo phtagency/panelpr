@@ -5,6 +5,21 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  ExternalLink,
+  FileText,
+  Globe,
+  House,
+  LayoutDashboard,
+  LogOut,
+  PanelsTopLeft,
+  PenLine,
+  Plug,
+  Search,
+  ShieldCheck,
+  UsersRound,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 const AdminBlog = dynamic(() => import("./AdminBlog"), {
@@ -15,13 +30,13 @@ const AdminUsers = dynamic(() => import("./AdminUsers"), {
 });
 
 const navigation = [
-  { id: "overview", label: "Overview", icon: "grid" },
-  { id: "identity", label: "Site identity", icon: "layers" },
-  { id: "homepage", label: "Homepage", icon: "home" },
-  { id: "seo", label: "SEO & metadata", icon: "search" },
-  { id: "blog", label: "Blog posts", icon: "edit" },
-  { id: "integrations", label: "Integrations", icon: "settings" },
-  { id: "users", label: "User management", icon: "users" },
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "identity", label: "Site identity", icon: PanelsTopLeft },
+  { id: "homepage", label: "Homepage", icon: House },
+  { id: "seo", label: "SEO & metadata", icon: Search },
+  { id: "blog", label: "Blog posts", icon: FileText },
+  { id: "integrations", label: "Integrations", icon: Plug },
+  { id: "users", label: "User management", icon: UsersRound },
 ];
 
 const initialSettings = {
@@ -119,16 +134,16 @@ function SaveNotice({
   isSaved,
 }) {
   return (
-    <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent/30 bg-accent/10 p-4">
+    <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface-alt p-4">
       <div>
         <p className="text-sm font-semibold text-ink">
-          {isSaved ? "Changes saved" : "MongoDB-backed settings"}
+          {isSaved ? "Changes saved" : "Ready to update"}
         </p>
         <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-          Changes are saved to the site settings and published across the site.
+          Your changes will be published across the site after you save.
         </p>
         {error ? (
-          <p role="alert" className="mt-2 text-xs font-medium text-red-800">
+          <p role="alert" className="mt-2 text-xs font-medium text-red-300">
             {error}
           </p>
         ) : null}
@@ -146,120 +161,178 @@ function SaveNotice({
 }
 
 function Overview({ user, onNavigate }) {
+  const sections = [
+    {
+      id: "identity",
+      title: "Site identity",
+      description: "Name, logo, and the details visitors recognize.",
+      icon: PanelsTopLeft,
+    },
+    {
+      id: "homepage",
+      title: "Homepage",
+      description: "Update the headline and introduction to your services.",
+      icon: House,
+    },
+    {
+      id: "seo",
+      title: "Search appearance",
+      description: "Tune the title and description shown in search.",
+      icon: Search,
+    },
+    {
+      id: "blog",
+      title: "Blog posts",
+      description: "Create, review, and publish articles.",
+      icon: FileText,
+    },
+  ];
+
   return (
-    <>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-7 sm:space-y-9">
+      <header className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className="mb-2 text-sm font-semibold text-brand">
+          <p className="mb-2 text-xs font-semibold tracking-[0.14em] text-brand uppercase">
             Workspace overview
           </p>
-          <h1 className="font-display text-3xl font-bold tracking-tight">
+          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
             Welcome back, {user.name?.split(" ")[0] || "Admin"}
           </h1>
-          <p className="mt-2 text-sm text-muted">
-            Manage your site identity and content from one place.
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+            Keep your brand, content, and search presence up to date.
           </p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-mint/20 bg-mint-bg px-3 py-1.5 text-xs font-semibold text-mint">
-          <span className="h-2 w-2 rounded-full bg-mint" />
-          Admin session active
-        </span>
-      </div>
+        <Link
+          href="/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-secondary transition hover:border-brand/50 hover:text-ink"
+        >
+          <ExternalLink size={16} aria-hidden="true" />
+          View website
+        </Link>
+      </header>
 
-      <div className="grid grid-cols-3 gap-4 max-[700px]:grid-cols-1">
-        {[
-          ["3", "Published pages", "Homepage, service, founder"],
-          ["2", "Service packages", "Basic and Advanced"],
-          ["Connected", "Sign-in provider", "Google via Firebase"],
-        ].map(([value, label, detail]) => (
-          <article
-            key={label}
-            className="rounded-2xl border border-line bg-surface p-5"
-          >
-            <p className="font-display text-2xl font-bold text-ink">{value}</p>
-            <p className="mt-2 text-sm font-semibold">{label}</p>
-            <p className="mt-1 text-xs text-muted">{detail}</p>
-          </article>
-        ))}
-      </div>
-
-      <div className="mt-8 grid grid-cols-[1fr_0.8fr] gap-5 max-[850px]:grid-cols-1">
-        <section className="rounded-2xl border border-line bg-surface p-6">
-          <div className="mb-5 flex items-center justify-between gap-4">
-            <div>
-              <h2 className="font-display text-lg font-bold">
-                Website controls
-              </h2>
-              <p className="mt-1 text-sm text-muted">
-                Choose an area to manage the live site settings.
-              </p>
-            </div>
-            <Image
-              src="/images/logo-icon.png"
-              alt="Panel PR logo"
-              width={44}
-              height={44}
-              className="rounded-xl"
-            />
+      <section className="relative overflow-hidden rounded-3xl border border-brand/20 bg-[radial-gradient(ellipse_at_85%_10%,rgb(124_58_237_/_0.24),transparent_45%),linear-gradient(120deg,#17152a,#111722_68%)] p-6 sm:p-8">
+        <div className="relative max-w-2xl">
+          <span className="inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand/10 px-3 py-1.5 text-xs font-semibold text-brand-light">
+            <ShieldCheck size={14} aria-hidden="true" />
+            Admin workspace
+          </span>
+          <h2 className="mt-5 font-display text-2xl font-bold tracking-tight sm:text-3xl">
+            Your next update starts here.
+          </h2>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-secondary">
+            Make a quick edit or jump into the content studio. Changes are
+            published only when you choose to save or publish them.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate("blog")}
+              className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-ink transition hover:bg-brand-light"
+            >
+              <PenLine size={16} aria-hidden="true" />
+              Write a post
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate("homepage")}
+              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface/70 px-4 py-2.5 text-sm font-semibold text-ink-secondary transition hover:border-brand/40 hover:text-ink"
+            >
+              Edit homepage
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
           </div>
-          <div className="space-y-3">
-            {[
-              ["identity", "Site identity", "Title, brand name and logo"],
-              ["homepage", "Homepage content", "Hero copy and primary action"],
-              ["seo", "SEO & metadata", "Browser title and description"],
-              ["blog", "Blog posts", "Write and publish articles"],
-            ].map(([id, title, description]) => (
+        </div>
+        <Globe
+          size={150}
+          strokeWidth={0.75}
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-7 -bottom-12 hidden text-white/[0.04] sm:block"
+        />
+      </section>
+
+      <div className="grid gap-5 xl:grid-cols-[1.35fr_0.85fr]">
+        <section>
+          <div className="mb-4">
+            <h2 className="font-display text-xl font-bold">Manage your site</h2>
+            <p className="mt-1 text-sm text-muted">
+              Choose a workspace to make a focused update.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {sections.map(({ id, title, description, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => onNavigate(id)}
-                className="flex w-full items-center justify-between rounded-xl border border-line-light p-4 text-left transition-colors hover:border-brand/40 hover:bg-page"
+                className="group flex min-h-36 flex-col items-start rounded-2xl border border-line bg-surface p-5 text-left transition hover:-translate-y-0.5 hover:border-brand/40 hover:bg-surface-alt focus-visible:outline-brand"
               >
-                <span>
-                  <span className="block text-sm font-semibold">{title}</span>
-                  <span className="mt-1 block text-xs text-muted">
-                    {description}
-                  </span>
+                <span className="grid h-10 w-10 place-items-center rounded-xl border border-brand/20 bg-brand/10 text-brand-light">
+                  <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
                 </span>
-                <span aria-hidden="true" className="text-lg text-brand">
-                  →
+                <span className="mt-4 flex w-full items-center justify-between gap-3">
+                  <span className="text-sm font-semibold">{title}</span>
+                  <ArrowRight
+                    size={15}
+                    aria-hidden="true"
+                    className="text-muted transition group-hover:translate-x-0.5 group-hover:text-brand"
+                  />
+                </span>
+                <span className="mt-1 text-xs leading-relaxed text-muted">
+                  {description}
                 </span>
               </button>
             ))}
           </div>
         </section>
 
-        <section className="rounded-2xl border border-line bg-surface p-6">
-          <p className="text-sm font-semibold text-brand">Setup status</p>
-          <h2 className="mt-2 font-display text-xl font-bold">
-            Authentication is ready
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
-            Your session and active administrator record are verified on the
-            server.
-          </p>
-          <div className="mt-6 space-y-3">
-            {[
-              ["Google sign-in", true],
-              ["MongoDB administrator record", true],
-              ["Database persistence", true],
-            ].map(([label, complete]) => (
-              <div
-                key={label}
-                className="flex items-center justify-between border-t border-line-light pt-3 text-sm"
-              >
-                <span className="text-ink-secondary">{label}</span>
-                <span
-                  className={`font-semibold ${complete ? "text-mint" : "text-accent-dark"}`}
+        <aside className="space-y-5">
+          <section className="rounded-2xl border border-line bg-surface p-5">
+            <h2 className="font-display text-lg font-bold">Quick links</h2>
+            <p className="mt-1 text-sm text-muted">
+              Common tasks, one click away.
+            </p>
+            <div className="mt-4 divide-y divide-line">
+              {[
+                ["blog", "Manage blog posts", FileText],
+                ["identity", "Update site identity", PanelsTopLeft],
+                ["seo", "Edit search appearance", Search],
+              ].map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onNavigate(id)}
+                  className="flex w-full items-center gap-3 py-3 text-left text-sm font-medium text-ink-secondary transition hover:text-brand-light"
                 >
-                  {complete ? "Ready" : "Pending"}
+                  <Icon size={16} aria-hidden="true" />
+                  <span className="flex-1">{label}</span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-line bg-surface p-5">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-mint-bg text-mint">
+                <ShieldCheck size={19} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold">Signed in securely</h2>
+                <p className="mt-1 break-all text-xs leading-relaxed text-muted">
+                  {user.email}
+                </p>
+                <span className="mt-3 inline-flex rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold capitalize text-ink-secondary">
+                  {user.role} access
                 </span>
               </div>
-            ))}
-          </div>
-        </section>
+            </div>
+          </section>
+        </aside>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -423,9 +496,9 @@ export default function AdminPortal({ configurationIssue }) {
 
   if (!user) {
     return (
-      <main className="grid min-h-screen bg-page lg:grid-cols-[1fr_0.9fr]">
-        <section className="relative flex min-h-[420px] flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-dark via-brand to-brand-light p-8 text-white sm:p-12 lg:min-h-screen lg:p-16">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_15%,rgb(255_255_255_/_0.16),transparent_35%)]" />
+      <main className="admin-shell grid min-h-screen bg-page lg:grid-cols-[1.05fr_0.95fr]">
+        <section className="relative flex min-h-[420px] flex-col justify-between overflow-hidden bg-[radial-gradient(ellipse_at_80%_10%,rgb(124_58_237_/_0.22),transparent_38%),linear-gradient(145deg,#111722,#0a0d13)] p-8 text-white sm:p-12 lg:min-h-screen lg:p-16">
+          <div className="absolute inset-0 bg-[linear-gradient(135deg,transparent_45%,rgb(255_255_255_/_0.025))]" />
           <Link
             href="/"
             className="relative inline-flex w-fit items-center gap-3"
@@ -440,41 +513,43 @@ export default function AdminPortal({ configurationIssue }) {
             <span className="font-display text-xl font-bold">Panel PR</span>
           </Link>
           <div className="relative my-12 max-w-xl">
-            <p className="mb-4 text-sm font-semibold tracking-[0.16em] text-white/70 uppercase">
-              Admin workspace
+            <p className="mb-4 text-xs font-semibold tracking-[0.18em] text-brand-light uppercase">
+              Panel PR / Workspace
             </p>
-            <h1 className="font-display text-[clamp(2.5rem,5vw,4.5rem)] leading-[1.03] font-extrabold tracking-[-0.04em]">
-              Your site, under your control.
+            <h1 className="font-display text-[clamp(2.5rem,5vw,4.25rem)] leading-[1.03] font-bold tracking-[-0.04em]">
+              The control room for your public presence.
             </h1>
             <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/80">
-              Update your brand, homepage content and search appearance from
-              one secure workspace.
+              Manage your brand, site content, and publishing workflow in one
+              focused workspace.
             </p>
-            <div className="mt-10 grid max-w-lg gap-3 sm:grid-cols-3">
+            <div className="mt-10 grid max-w-lg gap-3">
               {[
-                ["01", "Brand control", "Keep your identity consistent."],
-                ["02", "Search ready", "Shape how people find you."],
-                ["03", "Secure access", "Private tools for your team."],
-              ].map(([number, title, description]) => (
+                [PanelsTopLeft, "Brand and homepage", "Keep the site current."],
+                [FileText, "Content studio", "Create and publish articles."],
+                [ShieldCheck, "Role-based access", "Tools match your role."],
+              ].map(([Icon, title, description]) => (
                 <div
                   key={title}
-                  className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm"
+                  className="flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.04] p-4"
                 >
-                  <p className="text-xs font-semibold tracking-[0.14em] text-white/50">
-                    {number}
-                  </p>
-                  <p className="mt-5 text-sm font-semibold text-white">
-                    {title}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-white/65">
-                    {description}
-                  </p>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-brand/25 bg-brand/10 text-brand-light">
+                    <Icon size={18} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold text-white">
+                      {title}
+                    </span>
+                    <span className="mt-1 block text-xs text-white/60">
+                      {description}
+                    </span>
+                  </span>
                 </div>
               ))}
             </div>
           </div>
           <p className="relative text-sm text-white/65">
-            Private access for authorized Panel PR administrators.
+            Private access for authorized Panel PR team members.
           </p>
         </section>
 
@@ -490,10 +565,12 @@ export default function AdminPortal({ configurationIssue }) {
               />
             </div>
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-semibold text-brand">Welcome back</p>
-              <span className="inline-flex items-center gap-2 rounded-full bg-mint-bg px-3 py-1.5 text-[11px] font-semibold text-mint">
-                <span className="h-1.5 w-1.5 rounded-full bg-mint" />
-                Private workspace
+              <p className="text-sm font-semibold text-brand-light">
+                Secure sign in
+              </p>
+              <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink-secondary">
+                <ShieldCheck size={13} aria-hidden="true" />
+                Google account
               </span>
             </div>
             <h2 className="mt-2 font-display text-3xl font-bold tracking-tight">
@@ -522,7 +599,7 @@ export default function AdminPortal({ configurationIssue }) {
             {errorMessage ? (
               <p
                 role="alert"
-                className="mt-5 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
+                className="mt-5 rounded-xl border border-red-400/20 bg-red-950/40 px-4 py-3 text-sm text-red-200"
               >
                 {errorMessage}
               </p>
@@ -532,16 +609,18 @@ export default function AdminPortal({ configurationIssue }) {
               type="button"
               onClick={signInWithGoogle}
               disabled={Boolean(configurationIssue) || isSigningIn}
-              className="mt-7 flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface px-5 py-3.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand/40 hover:bg-surface-alt disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-7 flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface px-5 py-3.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand/50 hover:bg-surface-alt disabled:cursor-not-allowed disabled:opacity-50"
             >
               <GoogleMark />
               {isSigningIn ? "Connecting to Google…" : "Continue with Google"}
             </button>
 
-            <div className="mt-6 flex items-start gap-3 rounded-xl bg-surface-alt p-4">
-              <span className="mt-0.5 text-brand" aria-hidden="true">
-                ◈
-              </span>
+            <div className="mt-6 flex items-start gap-3 rounded-xl border border-line bg-surface-alt p-4">
+              <ShieldCheck
+                size={16}
+                className="mt-0.5 shrink-0 text-brand-light"
+                aria-hidden="true"
+              />
               <p className="text-xs leading-relaxed text-muted">
                 If your account does not have dashboard access yet, we’ll show
                 you how to request it.
@@ -569,10 +648,10 @@ export default function AdminPortal({ configurationIssue }) {
   const setField = (name) => (value) => updateSetting(name, value);
 
   return (
-    <main className="min-h-screen bg-page text-ink">
-      <div className="mx-auto flex min-h-screen max-w-[1600px]">
-        <aside className="hidden w-[260px] shrink-0 border-r border-line bg-surface px-5 py-6 lg:flex lg:flex-col">
-          <Link href="/" className="mb-10 flex items-center gap-3 px-2">
+    <main className="admin-shell min-h-screen bg-page text-ink">
+      <div className="mx-auto flex min-h-screen max-w-[1680px]">
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-[#0f141e] px-4 py-6 lg:flex">
+          <Link href="/" className="mb-9 flex items-center gap-3 px-2">
             <Image
               src="/images/logo-icon.png"
               alt=""
@@ -584,63 +663,73 @@ export default function AdminPortal({ configurationIssue }) {
               <span className="block font-display text-lg font-bold">
                 Panel PR
               </span>
-              <span className="block text-[11px] text-muted">
-                SITE CONTROL
+              <span className="block text-[10px] font-semibold tracking-[0.16em] text-muted">
+                CONTROL ROOM
               </span>
             </span>
           </Link>
 
-          <p className="mb-3 px-3 text-[11px] font-bold tracking-[0.14em] text-muted uppercase">
+          <p className="mb-3 px-3 text-[10px] font-bold tracking-[0.16em] text-muted uppercase">
             Workspace
           </p>
           <nav aria-label="Admin navigation" className="space-y-1">
-            {visibleNavigation.map(({ id, label, icon }) => (
+            {visibleNavigation.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => setActivePanel(id)}
                 aria-current={activePanel === id ? "page" : undefined}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                   activePanel === id
-                    ? "bg-brand/10 text-brand"
-                    : "text-ink-secondary hover:bg-page hover:text-ink"
+                    ? "bg-brand/10 text-brand-light ring-1 ring-brand/20"
+                    : "text-ink-secondary hover:bg-white/[0.04] hover:text-ink"
                 }`}
               >
-                <span className="w-5 text-center" aria-hidden="true">
-                  {icon === "grid"
-                    ? "▦"
-                    : icon === "layers"
-                      ? "◫"
-                      : icon === "home"
-                        ? "⌂"
-                        : icon === "search"
-                          ? "⌕"
-                          : icon === "edit"
-                            ? "✎"
-                            : icon === "users"
-                              ? "♙"
-                              : "⚙"}
-                </span>
+                <Icon
+                  size={18}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                  className={
+                    activePanel === id
+                      ? "text-brand-light"
+                      : "text-muted group-hover:text-ink"
+                  }
+                />
                 {label}
               </button>
             ))}
           </nav>
 
-          <div className="mt-auto rounded-2xl border border-line bg-page p-4">
-            <p className="text-xs font-semibold">
-              {user.role === "admin" ? "Need help?" : "Content workspace"}
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
-              {user.role === "admin"
-                ? "Site settings are stored and published through MongoDB."
-                : "Manage blog posts from this workspace."}
-            </p>
+          <div className="mt-auto border-t border-line pt-5">
+            <div className="flex items-center gap-3 rounded-xl bg-white/[0.035] p-3">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand/15 text-sm font-bold text-brand-light">
+                {user.name?.charAt(0)?.toUpperCase() || "A"}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-ink">
+                  {user.name || "Panel PR user"}
+                </p>
+                <p className="truncate text-[11px] text-muted">{user.email}</p>
+              </div>
+              <span className="rounded-md border border-line px-1.5 py-1 text-[9px] font-bold tracking-wide text-ink-secondary uppercase">
+                {user.role}
+              </span>
+            </div>
+            <Link
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-muted transition hover:bg-white/[0.04] hover:text-ink"
+            >
+              <ExternalLink size={15} aria-hidden="true" />
+              Open public website
+            </Link>
           </div>
         </aside>
 
         <section className="min-w-0 flex-1">
-          <header className="flex min-h-[76px] items-center justify-between gap-4 border-b border-line bg-surface px-5 sm:px-8">
-            <div className="flex items-center gap-3">
+          <header className="sticky top-0 z-20 flex min-h-[72px] items-center justify-between gap-4 border-b border-line bg-[#0a0d13]/90 px-5 backdrop-blur-xl sm:px-8">
+            <div className="flex min-w-0 items-center gap-3">
               <Image
                 src="/images/logo-icon.png"
                 alt=""
@@ -648,22 +737,31 @@ export default function AdminPortal({ configurationIssue }) {
                 height={34}
                 className="rounded-lg lg:hidden"
               />
-              <div>
-                <p className="text-xs text-muted">Panel PR / Admin</p>
-                <p className="mt-0.5 text-sm font-semibold">
-                  {activeNavigation.label}
+              <div className="min-w-0">
+                <p className="hidden text-[11px] text-muted sm:block">
+                  Panel PR <span className="px-1 text-line">/</span> Workspace
                 </p>
+                <h1 className="truncate text-sm font-semibold text-ink">
+                  {activeNavigation.label}
+                </h1>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="hidden text-right sm:block">
-                <p className="text-sm font-semibold">{user.name}</p>
-                <p className="text-xs text-muted">
-                  {user.email} · {user.role}
-                </p>
-              </div>
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <Link
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-secondary transition hover:border-brand/40 hover:text-ink sm:inline-flex"
+              >
+                <ExternalLink size={14} aria-hidden="true" />
+                View site
+              </Link>
+              <span
+                className="hidden h-8 w-px bg-line sm:block"
+                aria-hidden="true"
+              />
               <div
-                className="grid h-10 w-10 place-items-center rounded-full bg-brand/10 font-semibold text-brand"
+                className="grid h-9 w-9 place-items-center rounded-full border border-brand/25 bg-brand/10 text-sm font-bold text-brand-light"
                 aria-label={`Signed in as ${user.email}`}
               >
                 {user.name?.charAt(0)?.toUpperCase() || "A"}
@@ -672,27 +770,35 @@ export default function AdminPortal({ configurationIssue }) {
                 type="button"
                 onClick={signOut}
                 disabled={isSigningOut}
-                className="rounded-full border border-line px-3.5 py-2 text-xs font-semibold text-ink-secondary transition-colors hover:border-brand hover:text-brand disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-secondary transition hover:border-red-400/40 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label={isSigningOut ? "Signing out" : "Sign out"}
               >
-                {isSigningOut ? "Signing out…" : "Sign out"}
+                <LogOut size={15} aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {isSigningOut ? "Signing out…" : "Sign out"}
+                </span>
               </button>
             </div>
           </header>
 
-          <div className="border-b border-line bg-surface px-5 py-3 lg:hidden">
-            <nav aria-label="Admin navigation" className="flex gap-2 overflow-x-auto">
-              {visibleNavigation.map(({ id, label }) => (
+          <div className="border-b border-line bg-[#0f141e] px-4 py-2.5 lg:hidden">
+            <nav
+              aria-label="Admin navigation"
+              className="flex gap-2 overflow-x-auto"
+            >
+              {visibleNavigation.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => setActivePanel(id)}
                   aria-current={activePanel === id ? "page" : undefined}
-                  className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold ${
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                     activePanel === id
-                      ? "bg-brand text-white"
-                      : "bg-page text-ink-secondary"
+                      ? "bg-brand/15 text-brand-light"
+                      : "text-ink-secondary hover:bg-white/[0.04] hover:text-ink"
                   }`}
                 >
+                  <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
                   {label}
                 </button>
               ))}
@@ -702,13 +808,13 @@ export default function AdminPortal({ configurationIssue }) {
           {errorMessage ? (
             <p
               role="alert"
-              className="mx-5 mt-5 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 sm:mx-8"
+              className="mx-5 mt-5 rounded-xl border border-red-400/20 bg-red-950/40 px-4 py-3 text-sm text-red-200 sm:mx-8"
             >
               {errorMessage}
             </p>
           ) : null}
 
-          <div className="mx-auto max-w-[1160px] p-5 sm:p-8">
+          <div className="mx-auto max-w-[1320px] p-5 sm:p-8 xl:p-10">
             {activePanel === "overview" ? (
               <Overview user={user} onNavigate={setActivePanel} />
             ) : null}
@@ -850,7 +956,7 @@ export default function AdminPortal({ configurationIssue }) {
                   />
                   <div className="rounded-xl border border-line-light bg-page p-5">
                     <p className="text-xs text-mint">https://panelpr.com</p>
-                    <p className="mt-1 text-lg font-semibold text-[#1a0dab]">
+                    <p className="mt-1 text-lg font-semibold text-blue-300">
                       {settings.browserTitle}
                     </p>
                     <p className="mt-1 text-sm text-ink-secondary">
@@ -873,44 +979,47 @@ export default function AdminPortal({ configurationIssue }) {
               <section className="max-w-3xl">
                 <div className="mb-8">
                   <p className="text-sm font-semibold text-brand">
-                    Connected services
+                    Workspace tools
                   </p>
                   <h1 className="mt-2 font-display text-3xl font-bold">
-                    Integrations
+                    Platform overview
                   </h1>
                   <p className="mt-2 text-sm text-muted">
-                    Review authentication and content-storage setup.
+                    Review the tools available in this workspace. Connection
+                    health checks are not displayed here.
                   </p>
                 </div>
                 <div className="space-y-4">
                   {[
                     [
-                      "Firebase Authentication",
-                      "Google provider and server-verified session cookies",
-                      "Connected",
+                      ShieldCheck,
+                      "Account access",
+                      "Google sign-in with role-based access to dashboard features.",
                     ],
                     [
-                      "MongoDB administrator records",
-                      "Unique email and Firebase account binding",
-                      "Enforced on server",
+                      FileText,
+                      "Publishing",
+                      "Draft and publish blog articles from the content studio.",
                     ],
                     [
-                      "Content database",
-                      "Persistent site settings and media storage",
-                      "Connected",
+                      PanelsTopLeft,
+                      "Site controls",
+                      "Update the homepage, site identity, and search metadata.",
                     ],
-                  ].map(([name, description, status]) => (
+                  ].map(([Icon, name, description]) => (
                     <article
                       key={name}
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5"
+                      className="flex items-start gap-4 rounded-2xl border border-line bg-surface p-5"
                     >
-                      <div>
-                        <h2 className="text-sm font-semibold">{name}</h2>
-                        <p className="mt-1 text-xs text-muted">{description}</p>
-                      </div>
-                      <span className="rounded-full bg-mint-bg px-3 py-1.5 text-xs font-semibold text-mint">
-                        {status}
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-brand/20 bg-brand/10 text-brand-light">
+                        <Icon size={18} aria-hidden="true" />
                       </span>
+                      <div className="pt-0.5">
+                        <h2 className="text-sm font-semibold">{name}</h2>
+                        <p className="mt-1 text-sm leading-relaxed text-muted">
+                          {description}
+                        </p>
+                      </div>
                     </article>
                   ))}
                 </div>

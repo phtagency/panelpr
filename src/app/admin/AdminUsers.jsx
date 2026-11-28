@@ -136,7 +136,7 @@ export default function AdminUsers() {
       {error ? (
         <p
           role="alert"
-          className="mb-5 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="mb-5 rounded-xl border border-red-400/20 bg-red-950/40 px-4 py-3 text-sm text-red-200"
         >
           {error}
         </p>
@@ -183,7 +183,11 @@ export default function AdminUsers() {
                 <label className="flex items-center gap-2 text-xs font-medium text-ink-secondary">
                   <span className="sr-only">Role for {user.email}</span>
                   <select
-                    value={roles.some((role) => role.value === user.role) ? user.role : "user"}
+                    value={
+                      roles.some((role) => role.value === user.role)
+                        ? user.role
+                        : "user"
+                    }
                     disabled={updatingUid === user.uid}
                     onChange={(event) => updateRole(user, event.target.value)}
                     className="rounded-lg border border-line bg-page px-3 py-2 text-sm text-ink outline-none focus:border-brand disabled:opacity-50"
