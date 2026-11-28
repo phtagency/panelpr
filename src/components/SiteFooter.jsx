@@ -44,17 +44,27 @@ function SiteFooterContent({ settings }) {
             </span>
           </div>
           <nav aria-label="Footer navigation" className="flex gap-5">
-            {links.map(([label, href]) => (
-              <a
-                key={label}
-                href={href}
-                target={label === "Contact" ? "_blank" : undefined}
-                rel={label === "Contact" ? "noopener noreferrer" : undefined}
-                className="text-sm text-muted transition-colors hover:text-brand"
-              >
-                {label}
-              </a>
-            ))}
+            {links.map(([label, href]) =>
+              href.startsWith("http") ? (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-muted transition-colors hover:text-brand"
+                >
+                  {label}
+                </a>
+              ) : (
+                <Link
+                  key={label}
+                  href={href}
+                  className="text-sm text-muted transition-colors hover:text-brand"
+                >
+                  {label}
+                </Link>
+              ),
+            )}
           </nav>
         </div>
       </div>

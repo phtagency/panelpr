@@ -1,0 +1,372 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
+import { ExternalLink } from "lucide-react";
+import Alert from "@/components/ui/Alert";
+import Card from "@/components/ui/Card";
+import Field from "@/components/ui/Field";
+import SaveBar from "@/components/ui/SaveBar";
+import { useToast } from "@/components/ui/Toast";
+import {
+  SITE_SETTING_LIMITS,
+  SITE_SETTING_RECOMMENDATIONS,
+  isValidLogoUrl,
+} from "@/lib/admin/site-settings-shared";
+import { formatDateTime, formatRelativeTime } from "@/lib/format";
+
+const sections = [
+  { id: "identity", label: "Identity" },
+  { id: "homepage", label: "Homepage" },
+  { id: "seo", label: "SEO & metadata" },
+];
+
+function logoPreviewSource(value) {
+  return isValidLogoUrl(value) ? value : "/images/logo-icon.png";
+}
+
+function SectionHeading({ id, title, description }) {
+  return (
+    <div className="mb-5">
+      <h2 className="font-display text-lg font-bold">{title}</h2>
+      <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p>
+      <span id={id} className="block h-0 scroll-mt-24" aria-hidden="true" />
+    </div>
+  );
+}
+
+export default function SiteSettingsForm({ initialSettings, updatedAt, updatedBy }) {
+  const toast = useToast();
+  const [settings, setSettings] = useState(initialSettings);
+  const [baseline, setBaseline] = useState(initialSettings);
+  const [savedAt, setSavedAt] = useState(updatedAt);
+  const [savedBy, setSavedBy] = useState(updatedBy);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [showErrors, setShowErrors] = useState(false);
+
+  const dirty = useMemo(
+    () => JSON.stringify(settings) !== JSON.stringify(baseline),
+    [settings, baseline],
+  );
+
+  const errors = useMemo(() => {
+    const next = {};
+    for (const [key, value] of Object.entries(settings)) {
+      if (!String(value).trim()) next[key] = "This field is required.";
+    }
+    if (!next.logoUrl && !isValidLogoUrl(settings.logoUrl)) {
+      next.logoUrl = "Use a site path such as /images/logo.png or a secure https:// URL.";
+    }
+    return next;
+  }, [settings]);
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const handler = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
+
+  function update(name, value) {
+    setSettings((current) => ({ ...current, [name]: value }));
+    setError("");
+  }
+
+  async function save() {
+    setShowErrors(true);
+    if (Object.keys(errors).length > 0) {
+      setError("Please fix the highlighted fields before saving.");
+      return;
+    }
+
+    setIsSaving(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ settings }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || "Site settings could not be saved.");
+      }
+
+      setSettings(payload.settings);
+      setBaseline(payload.settings);
+      setSavedAt(payload.updatedAt ?? new Date().toISOString());
+      setSavedBy(payload.updatedBy ?? null);
+      setShowErrors(false);
+      toast.success("Site content saved. Public pages will refresh shortly.");
+    } catch (saveError) {
+      const message =
+        saveError instanceof Error && saveError.message
+          ? saveError.message
+          : "Site settings could not be saved. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  const savedLabel = savedAt
+    ? `Saved ${formatRelativeTime(savedAt)}${savedBy ? ` by ${savedBy}` : ""}`
+    : "All changes saved";
+
+  const titleTooLong =
+    settings.browserTitle.length > SITE_SETTING_RECOMMENDATIONS.browserTitle;
+  const descriptionTooLong =
+    settings.metaDescription.length > SITE_SETTING_RECOMMENDATIONS.metaDescription;
+
+  return (
+    <div className="max-w-4xl">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">
+            Site
+          </p>
+          <h1 className="mt-2 font-display text-2xl font-bold tracking-tight">
+            Site content
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-muted">
+            Brand, homepage copy and search metadata in one place. Everything is
+            published together when you save.
+          </p>
+          <p className="mt-2 text-xs text-muted">
+            {savedAt
+              ? `Last saved ${formatDateTime(savedAt)}${savedBy ? ` by ${savedBy}` : ""}`
+              : "Nothing saved yet — these are the built-in defaults."}
+          </p>
+        </div>
+        <a
+          href="/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 rounded-control border border-line px-3 py-2 text-xs font-semibold text-ink-secondary transition hover:border-brand/40 hover:text-ink"
+        >
+          <ExternalLink size={14} aria-hidden="true" />
+          View homepage
+        </a>
+      </header>
+
+      <nav aria-label="Site content sections" className="mt-6 flex flex-wrap gap-2">
+        {sections.map((section) => (
+          <a
+            key={section.id}
+            href={`#${section.id}`}
+            className="rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-semibold text-ink-secondary transition hover:border-brand/40 hover:text-ink"
+          >
+            {section.label}
+          </a>
+        ))}
+      </nav>
+
+      {error ? (
+        <div className="mt-5">
+          <Alert tone="danger" title="Changes not saved">
+            {error}
+          </Alert>
+        </div>
+      ) : null}
+
+      <div className="mt-6 space-y-4">
+        <Card>
+          <SectionHeading
+            id="identity"
+            title="Site identity"
+            description="The name and logo used in the header, footer and browser metadata."
+          />
+
+          <div className="mb-5 flex items-center gap-4 rounded-control border border-line bg-panel-raised p-4">
+            <Image
+              src={logoPreviewSource(settings.logoUrl)}
+              alt={`${settings.siteName || "Site"} logo preview`}
+              width={52}
+              height={52}
+              unoptimized
+              className="rounded-xl"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">
+                {settings.siteName || "Untitled site"}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Preview — this is how the logo appears in the site header.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              id="siteName"
+              label="Site name"
+              value={settings.siteName}
+              onChange={(value) => update("siteName", value)}
+              maxLength={SITE_SETTING_LIMITS.siteName}
+              recommended={SITE_SETTING_RECOMMENDATIONS.siteName}
+              error={showErrors ? errors.siteName : undefined}
+              required
+            />
+            <Field
+              id="logoUrl"
+              label="Logo image URL"
+              value={settings.logoUrl}
+              onChange={(value) => update("logoUrl", value)}
+              maxLength={SITE_SETTING_LIMITS.logoUrl}
+              help="A path inside the public folder or a secure HTTPS image URL."
+              error={showErrors ? errors.logoUrl : undefined}
+              required
+            />
+          </div>
+        </Card>
+
+        <Card>
+          <SectionHeading
+            id="homepage"
+            title="Homepage"
+            description="The first thing visitors read. The heading supports the highlighted final phrase."
+          />
+
+          <div className="space-y-4">
+            <Field
+              id="heroTitle"
+              label="Hero heading"
+              value={settings.heroTitle}
+              onChange={(value) => update("heroTitle", value)}
+              maxLength={SITE_SETTING_LIMITS.heroTitle}
+              recommended={SITE_SETTING_RECOMMENDATIONS.heroTitle}
+              error={showErrors ? errors.heroTitle : undefined}
+              required
+            />
+            <Field
+              id="heroDescription"
+              label="Hero description"
+              value={settings.heroDescription}
+              onChange={(value) => update("heroDescription", value)}
+              maxLength={SITE_SETTING_LIMITS.heroDescription}
+              recommended={SITE_SETTING_RECOMMENDATIONS.heroDescription}
+              multiline
+              rows={4}
+              error={showErrors ? errors.heroDescription : undefined}
+              required
+            />
+          </div>
+
+          <div className="mt-5 rounded-control border border-line bg-panel-raised p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+              Live preview
+            </p>
+            <p className="mt-3 font-display text-2xl font-bold leading-tight">
+              {settings.heroTitle || "Your hero heading"}
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+              {settings.heroDescription || "Your hero description"}
+            </p>
+          </div>
+        </Card>
+
+        <Card>
+          <SectionHeading
+            id="seo"
+            title="SEO & metadata"
+            description="How the homepage appears in search results and when shared on social media."
+          />
+
+          <div className="space-y-4">
+            <Field
+              id="browserTitle"
+              label="Browser and search title"
+              value={settings.browserTitle}
+              onChange={(value) => update("browserTitle", value)}
+              maxLength={SITE_SETTING_LIMITS.browserTitle}
+              recommended={SITE_SETTING_RECOMMENDATIONS.browserTitle}
+              error={showErrors ? errors.browserTitle : undefined}
+              help="Keep it under 60 characters so search results are not truncated."
+              required
+            />
+            <Field
+              id="metaDescription"
+              label="Meta description"
+              value={settings.metaDescription}
+              onChange={(value) => update("metaDescription", value)}
+              maxLength={SITE_SETTING_LIMITS.metaDescription}
+              recommended={SITE_SETTING_RECOMMENDATIONS.metaDescription}
+              multiline
+              rows={3}
+              error={showErrors ? errors.metaDescription : undefined}
+              help="Around 160 characters reads best in search results."
+              required
+            />
+          </div>
+
+          {titleTooLong || descriptionTooLong ? (
+            <div className="mt-4">
+              <Alert tone="warning" title="Longer than recommended">
+                Search engines usually truncate titles after{" "}
+                {SITE_SETTING_RECOMMENDATIONS.browserTitle} characters and
+                descriptions after {SITE_SETTING_RECOMMENDATIONS.metaDescription}.
+              </Alert>
+            </div>
+          ) : null}
+
+          <div className="mt-5 grid gap-3 lg:grid-cols-2">
+            <div className="rounded-control border border-line bg-panel-raised p-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+                Search result preview
+              </p>
+              <p className="mt-3 text-xs text-muted">https://panelpr.com</p>
+              <p className="mt-0.5 text-base font-medium text-info">
+                {settings.browserTitle || "Your page title"}
+              </p>
+              <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-ink-secondary">
+                {settings.metaDescription || "Your meta description"}
+              </p>
+            </div>
+
+            <div className="rounded-control border border-line bg-panel-raised p-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+                Social card preview
+              </p>
+              <div className="mt-3 overflow-hidden rounded-lg border border-line bg-page">
+                <div className="flex aspect-[1.91/1] flex-col justify-end bg-[linear-gradient(135deg,rgb(124_58_237_/_0.35),rgb(10_13_19_/_0.9))] p-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/70">
+                    panelpr.com
+                  </p>
+                  <p className="mt-1 line-clamp-2 font-display text-sm font-bold leading-snug text-white">
+                    {settings.browserTitle || "Your page title"}
+                  </p>
+                </div>
+                <div className="border-t border-line px-3 py-2">
+                  <p className="line-clamp-2 text-[11px] leading-relaxed text-muted">
+                    {settings.metaDescription || "Your meta description"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <SaveBar
+        dirty={dirty}
+        saving={isSaving}
+        savedLabel={savedLabel}
+        onSave={save}
+        onDiscard={() => {
+          setSettings(baseline);
+          setShowErrors(false);
+          setError("");
+        }}
+        saveLabel="Save site content"
+      />
+    </div>
+  );
+}
+

@@ -21,6 +21,22 @@
   --accent-dark: #d97706;
   --mint: #10b981;
   --mint-bg: #ecfdf5;
+
+  /* admin surfaces */
+  --panel: #ffffff;
+  --panel-raised: #f7f6fb;
+  --chrome: #ffffff;
+  --line-strong: #d8d3e6;
+
+  /* semantic status */
+  --success: #047857;
+  --success-bg: #ecfdf5;
+  --warning: #b45309;
+  --warning-bg: #fffbeb;
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+  --info: #1d4ed8;
+  --info-bg: #eff6ff;
 }
 
 :root[data-theme="dark"] {
@@ -42,6 +58,22 @@
   --accent-dark: #f59e0b;
   --mint: #34d399;
   --mint-bg: #0d2818;
+
+  /* admin surfaces */
+  --panel: #16132a;
+  --panel-raised: #1e1a36;
+  --chrome: #120f22;
+  --line-strong: #3a3360;
+
+  /* semantic status */
+  --success: #34d399;
+  --success-bg: #0d2818;
+  --warning: #fbbf24;
+  --warning-bg: #2b2310;
+  --danger: #f87171;
+  --danger-bg: #2b1418;
+  --info: #93c5fd;
+  --info-bg: #101d2b;
 }
 
 .admin-shell {
@@ -63,6 +95,22 @@
   --accent-dark: #f59e0b;
   --mint: #34d399;
   --mint-bg: #102b23;
+
+  /* admin surfaces */
+  --panel: #111722;
+  --panel-raised: #151d2a;
+  --chrome: #0d131c;
+  --line-strong: #2f3b4d;
+
+  /* semantic status */
+  --success: #34d399;
+  --success-bg: #102b23;
+  --warning: #fbbf24;
+  --warning-bg: #2b2310;
+  --danger: #f87171;
+  --danger-bg: #2b1418;
+  --info: #93c5fd;
+  --info-bg: #101d2b;
 }
 
 @theme inline {
@@ -83,6 +131,20 @@
   --color-accent-dark: var(--accent-dark);
   --color-mint: var(--mint);
   --color-mint-bg: var(--mint-bg);
+  --color-panel: var(--panel);
+  --color-panel-raised: var(--panel-raised);
+  --color-chrome: var(--chrome);
+  --color-line-strong: var(--line-strong);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --radius-card: 1rem;
+  --radius-control: 0.625rem;
   --font-body: var(--font-inter);
   --font-display: var(--font-outfit);
 }

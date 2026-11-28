@@ -3,60 +3,32 @@ import { cache } from "react";
 import { io } from "next/cache";
 import { metric } from "@vercel/functions";
 import { getMongoDb, hasMongoConfiguration } from "@/lib/mongodb";
+import {
+  DEFAULT_SITE_SETTINGS,
+  SITE_SETTING_FIELDS,
+  SITE_SETTING_LIMITS,
+  isValidLogoUrl,
+} from "./site-settings-shared";
 
-export const DEFAULT_SITE_SETTINGS = Object.freeze({
-  siteName: "Panel PR",
-  logoUrl: "/images/logo-icon.png",
-  heroTitle: "Your Name Deserves a Knowledge Panel.",
-  heroDescription:
-    "Panel PR builds your Google Knowledge Panel and amplifies your authority with Digital PR placements in top-tier publications — so when people search your name, they see credibility.",
-  browserTitle: "Panel PR | Google Knowledge Panel & Digital PR Agency",
-  metaDescription:
-    "Panel PR builds Google Knowledge Panels and places Digital PR in top-tier publications. 500+ Knowledge Panels delivered. Founded by Shovon Ahmed in 2024. Plans from $499.",
-});
+export { DEFAULT_SITE_SETTINGS };
 
-const fieldLimits = {
-  siteName: 80,
-  logoUrl: 2048,
-  heroTitle: 180,
-  heroDescription: 500,
-  browserTitle: 160,
-  metaDescription: 320,
-};
-
-function isValidLogoUrl(value) {
-  if (value.startsWith("/") && !value.startsWith("//")) {
-    return !value.includes("\\") && !value.includes("..");
+export function validateSiteSettings(input, base = DEFAULT_SITE_SETTINGS) {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return { error: "Submit site settings as a JSON object." };
   }
 
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password;
-  } catch {
-    return false;
-  }
-}
+  const settings = { ...base };
 
-export function validateSiteSettings(input) {
-  if (
-    typeof input !== "object" ||
-    input === null ||
-    Array.isArray(input) ||
-    Object.keys(input).length !== Object.keys(DEFAULT_SITE_SETTINGS).length ||
-    Object.keys(input).some((key) => !(key in DEFAULT_SITE_SETTINGS))
-  ) {
-    return { error: "Submit all supported site settings." };
-  }
+  for (const key of SITE_SETTING_FIELDS) {
+    if (!(key in input)) continue;
 
-  const settings = {};
-
-  for (const [key, limit] of Object.entries(fieldLimits)) {
     const value = input[key];
     if (typeof value !== "string") {
       return { error: `${key} must be text.` };
     }
 
     const normalized = value.trim();
+    const limit = SITE_SETTING_LIMITS[key];
     if (!normalized || normalized.length > limit) {
       return { error: `${key} must be between 1 and ${limit} characters.` };
     }
@@ -73,36 +45,42 @@ export function validateSiteSettings(input) {
   return { settings };
 }
 
-export async function getStoredSiteSettings() {
+export async function getStoredSiteSettingsWithMeta() {
   const startedAt = performance.now();
 
   try {
-    const settingsDocument = await (await getMongoDb())
+    const document = await (await getMongoDb())
       .collection("site_settings")
       .findOne({ _id: "site" });
 
-    if (!settingsDocument) {
+    if (!document) {
       metric("site.settings.mongo_reads", 1, { outcome: "success" });
-      return DEFAULT_SITE_SETTINGS;
+      return {
+        settings: DEFAULT_SITE_SETTINGS,
+        updatedAt: null,
+        updatedBy: null,
+      };
     }
 
-    const result = validateSiteSettings(settingsDocument.settings);
+    const result = validateSiteSettings(document.settings, DEFAULT_SITE_SETTINGS);
     if (!result.settings) {
-      // If stored settings are invalid, remove the invalid document and use defaults
-      try {
-        await (await getMongoDb())
-          .collection("site_settings")
-          .deleteOne({ _id: "site" });
-        metric("site.settings.invalid_document_removed", 1, { outcome: "success" });
-      } catch (cleanupError) {
-        metric("site.settings.invalid_document_removed", 1, { outcome: "error" });
-        console.error("Failed to remove invalid site settings document:", cleanupError);
-      }
-      return DEFAULT_SITE_SETTINGS;
+      // Never destroy stored content from a read path: fall back to defaults,
+      // keep the document for inspection and report the problem in metrics.
+      metric("site.settings.invalid_document", 1, { outcome: "error" });
+      console.error("Stored site settings are invalid:", result.error);
+      return {
+        settings: DEFAULT_SITE_SETTINGS,
+        updatedAt: document.updatedAt?.toISOString?.() ?? null,
+        updatedBy: document.updatedBy ?? null,
+      };
     }
 
     metric("site.settings.mongo_reads", 1, { outcome: "success" });
-    return result.settings;
+    return {
+      settings: result.settings,
+      updatedAt: document.updatedAt?.toISOString?.() ?? null,
+      updatedBy: document.updatedBy ?? null,
+    };
   } catch (error) {
     metric("site.settings.mongo_reads", 1, { outcome: "error" });
     throw error;
@@ -112,6 +90,11 @@ export async function getStoredSiteSettings() {
       performance.now() - startedAt,
     );
   }
+}
+
+export async function getStoredSiteSettings() {
+  const { settings } = await getStoredSiteSettingsWithMeta();
+  return settings;
 }
 
 export const getPublicSiteSettings = cache(async () => {

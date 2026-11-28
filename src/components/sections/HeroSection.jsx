@@ -25,7 +25,7 @@ function SocialMark({ label, children }) {
     <span
       role="img"
       aria-label={label}
-      className="grid h-9 w-9 place-items-center rounded-full border border-line text-ink-secondary transition-colors hover:border-brand hover:bg-brand hover:text-white"
+      className="grid h-9 w-9 place-items-center rounded-full border border-line text-ink-secondary transition-colors hover:border-brand hover:bg-brand hover:text-brand-ink"
     >
       {children}
     </span>

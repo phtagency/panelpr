@@ -76,12 +76,16 @@ export async function PUT(request) {
       return jsonResponse({ error: "A valid JSON request body is required." }, 400);
     }
 
-    const validation = validateSiteSettings(body?.settings);
+    // Partial payloads are merged over what is currently stored, so a client
+    // that only sends one section cannot reset the rest of the document.
+    const currentSettings = await getStoredSiteSettings();
+    const validation = validateSiteSettings(body?.settings, currentSettings);
     if (!validation.settings) {
       recordSettingsMetric("writes", "denied", startedAt);
       return jsonResponse({ error: validation.error }, 400);
     }
 
+    const updatedAt = new Date();
     await (await getMongoDb())
       .collection("site_settings")
       .updateOne(
@@ -89,7 +93,7 @@ export async function PUT(request) {
         {
           $set: {
             settings: validation.settings,
-            updatedAt: new Date(),
+            updatedAt,
             updatedBy: admin.email,
           },
         },
@@ -98,7 +102,11 @@ export async function PUT(request) {
 
     revalidatePath("/", "layout");
     recordSettingsMetric("writes", "success", startedAt);
-    return jsonResponse({ settings: validation.settings });
+    return jsonResponse({
+      settings: validation.settings,
+      updatedAt: updatedAt.toISOString(),
+      updatedBy: admin.email,
+    });
   } catch {
     console.error("Admin site settings could not be saved to MongoDB.");
     recordSettingsMetric("writes", "error", startedAt);

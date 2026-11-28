@@ -15,6 +15,10 @@ import ProcessSection from "@/components/sections/ProcessSection";
 import PublicationBar from "@/components/sections/PublicationBar";
 import ServicesSection from "@/components/sections/ServicesSection";
 
+export const metadata = {
+  alternates: { canonical: "/" },
+};
+
 export default function Home() {
   return (
     <>

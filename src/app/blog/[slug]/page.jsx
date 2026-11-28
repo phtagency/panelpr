@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
+import ArticleBody from "@/components/ArticleBody";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getPublishedBlogPost } from "@/lib/admin/blog";
@@ -24,6 +25,14 @@ export async function generateMetadata({ params }) {
       description: post.excerpt,
       publishedTime: post.publishedAt,
       authors: [post.author],
+      url: `/blog/${post.slug}`,
+      images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: post.title,
+      description: post.excerpt,
+      images: ["/opengraph-image"],
     },
   };
 }
@@ -63,10 +72,7 @@ function BlogPostContent({ post }) {
         </p>
         <p className="mt-6 text-sm text-muted">By {post.author}</p>
       </header>
-      <div
-        className="mt-9 space-y-6 text-base leading-8 text-ink-secondary [&_a]:text-brand [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-brand/30 [&_blockquote]:pl-5 [&_h2]:font-display [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:font-display [&_h3]:text-xl [&_h3]:font-bold [&_hr]:border-line [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-5 [&_ul]:list-disc [&_ul]:pl-6"
-        dangerouslySetInnerHTML={{ __html: post.content }}
-      />
+      <ArticleBody html={post.content} className="mt-9" />
       <div className="mt-14 rounded-3xl bg-brand-bg p-7 sm:p-9">
         <p className="font-display text-xl font-bold text-ink">
           Want to build your authority online?
@@ -77,7 +83,7 @@ function BlogPostContent({ post }) {
         </p>
         <Link
           href="/"
-          className="mt-5 inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-dark"
+          className="mt-5 inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-brand-ink transition hover:bg-brand-dark"
         >
           Explore Panel PR
         </Link>

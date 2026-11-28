@@ -46,13 +46,13 @@ function SiteHeaderContent({ settings }) {
 
           <div className="hidden items-center gap-2 md:flex">
             {links.map(([label, href]) => (
-              <a
+              <Link
                 key={href}
                 href={href}
                 className="rounded-lg px-3.5 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-alt hover:text-ink"
               >
                 {label}
-              </a>
+              </Link>
             ))}
             <ThemeToggle />
             <LinkButton
@@ -84,13 +84,13 @@ function SiteHeaderContent({ settings }) {
               </summary>
               <div className="absolute right-0 mt-3 flex w-64 flex-col gap-1 rounded-2xl border border-line bg-surface p-3 shadow-xl">
                 {links.map(([label, href]) => (
-                  <a
+                  <Link
                     key={href}
                     href={href}
                     className="rounded-lg px-3 py-2.5 text-sm font-medium text-ink-secondary hover:bg-surface-alt hover:text-ink"
                   >
                     {label}
-                  </a>
+                  </Link>
                 ))}
                 <LinkButton
                   href={bookingUrl}

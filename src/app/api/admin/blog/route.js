@@ -3,7 +3,9 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
 import {
+  countAdminBlogPosts,
   deleteBlogPost,
+  getAdminBlogPost,
   isValidBlogPostId,
   listAdminBlogPosts,
   saveBlogPost,
@@ -54,13 +56,37 @@ async function readRequestBody(request) {
   }
 }
 
-export const GET = withBlogMetrics("list", async () => {
+export const GET = withBlogMetrics("list", async (request) => {
   try {
     const admin = await getRequestAdmin();
     if (!admin) return jsonResponse({ error: "Admin authentication is required." }, 401);
 
-    const posts = await listAdminBlogPosts(admin.role);
-    return jsonResponse({ posts });
+    const { searchParams } = new URL(request.url);
+
+    const id = searchParams.get("id");
+    if (id) {
+      const post = await getAdminBlogPost(id, admin.role);
+      if (!post) return jsonResponse({ error: "Blog post was not found." }, 404);
+      return jsonResponse({ post });
+    }
+
+    const status = searchParams.get("status") ?? "all";
+    if (!["all", "draft", "published"].includes(status)) {
+      return jsonResponse({ error: "Choose a valid post status filter." }, 400);
+    }
+
+    const query = (searchParams.get("q") ?? "").slice(0, 80);
+    const limit = Number(searchParams.get("limit") ?? 60);
+    if (!Number.isFinite(limit) || limit < 1 || limit > 200) {
+      return jsonResponse({ error: "The requested page size is invalid." }, 400);
+    }
+
+    const [posts, counts] = await Promise.all([
+      listAdminBlogPosts(admin.role, { status, query, limit }),
+      countAdminBlogPosts(admin.role),
+    ]);
+
+    return jsonResponse({ posts, counts });
   } catch {
     console.error("Admin blog posts could not be loaded from MongoDB.");
     return jsonResponse(

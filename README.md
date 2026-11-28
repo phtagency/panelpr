@@ -41,10 +41,29 @@ binds that record to its Firebase user ID.
    ```
 
    The command creates an active admin record only if one does not already
-   exist. There is no public admin signup endpoint. Set an admin record's
-   `active` field to `false` in MongoDB to revoke dashboard access.
+   exist. There is no public admin signup endpoint. An administrator's role is
+   the authority for access: set `users.role` to `user` in MongoDB (or use
+   **Users → Change role**) to revoke dashboard access immediately. The legacy
+   `admins` collection is only used to provision the very first administrator
+   and is not consulted afterwards.
 7. Add the local and production app domains to Firebase Authentication's
    authorized domains.
+
+### Dashboard structure
+
+| Route | Purpose |
+| --- | --- |
+| `/admin` | Overview: published/draft counts, people, last site save and items that need attention |
+| `/admin/blog` | Post list with search and status filters |
+| `/admin/blog/new` | New post editor (`⌘S` saves a draft, `⌘↵` opens publish) |
+| `/admin/blog/<id>` | Edit an existing post |
+| `/admin/site` | Brand, homepage copy and SEO metadata — one page, one save |
+| `/admin/users` | Accounts, access requests and role changes (administrators only) |
+| `/admin/no-access` | Shown to signed-in accounts without a dashboard role |
+
+`⌘K` / `Ctrl+K` opens the command palette, and every panel is a real URL so it
+can be bookmarked and shared. Admin pages are dark-only and excluded from search
+engines; unsaved changes trigger a browser warning before you leave.
 
 The dashboard saves site name, logo URL, homepage hero copy, browser title and
 meta description to the MongoDB `site_settings` collection. The site header,

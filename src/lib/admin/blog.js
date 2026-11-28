@@ -69,7 +69,20 @@ function toPublicPost(post) {
     status: post.status,
     author: post.author,
     publishedAt: post.publishedAt?.toISOString() ?? null,
-    updatedAt: post.updatedAt.toISOString(),
+    updatedAt: post.updatedAt?.toISOString() ?? null,
+  };
+}
+
+function toBlogListItem(post) {
+  return {
+    id: post._id.toString(),
+    title: post.title,
+    slug: post.slug,
+    excerpt: post.excerpt,
+    status: post.status,
+    author: post.author,
+    publishedAt: post.publishedAt?.toISOString() ?? null,
+    updatedAt: post.updatedAt?.toISOString() ?? null,
   };
 }
 
@@ -154,7 +167,10 @@ async function getPostsCollection() {
   const collection = (await getMongoDb()).collection(blogCollection);
   if (!blogSlugIndexPromise) {
     blogSlugIndexPromise = collection
-      .createIndex({ slug: 1 }, { unique: true, name: "unique_blog_post_slug" })
+      .createIndexes([
+        { key: { slug: 1 }, name: "unique_blog_post_slug", unique: true },
+        { key: { status: 1, updatedAt: -1 }, name: "blog_posts_by_status_updated" },
+      ])
       .catch((error) => {
         blogSlugIndexPromise = null;
         throw error;
@@ -164,16 +180,70 @@ async function getPostsCollection() {
   return collection;
 }
 
-export async function listAdminBlogPosts(role = "admin") {
+export async function listAdminBlogPosts(
+  role = "admin",
+  { status = "all", query = "", limit = 60 } = {},
+) {
+  if (!hasBlogAccess(role)) return [];
+
   const posts = await (await getPostsCollection())
-    .find(
-      role === "editor"
-        ? { createdByRole: { $type: "string", $ne: "admin" } }
-        : {},
-    )
+    .find(buildAdminFilter(role, status, query))
     .sort({ updatedAt: -1 })
+    .limit(Math.min(Math.max(Number(limit) || 60, 1), 200))
     .toArray();
-  return posts.map(toPublicPost);
+  return posts.map(toBlogListItem);
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function editorScope(role) {
+  return role === "editor"
+    ? { createdByRole: { $type: "string", $ne: "admin" } }
+    : {};
+}
+
+function hasBlogAccess(role) {
+  return role === "admin" || role === "editor";
+}
+
+function buildAdminFilter(role, status, query) {
+  const filter = { ...editorScope(role) };
+
+  if (status === "draft" || status === "published") {
+    filter.status = status;
+  }
+
+  if (typeof query === "string" && query.trim()) {
+    const pattern = new RegExp(escapeRegExp(query.trim().slice(0, 80)), "i");
+    filter.$or = [{ title: pattern }, { slug: pattern }, { excerpt: pattern }];
+  }
+
+  return filter;
+}
+
+export async function countAdminBlogPosts(role = "admin") {
+  if (!hasBlogAccess(role)) return { all: 0, draft: 0, published: 0 };
+
+  const collection = await getPostsCollection();
+  const scope = editorScope(role);
+  const [all, draft, published] = await Promise.all([
+    collection.countDocuments(scope),
+    collection.countDocuments({ ...scope, status: "draft" }),
+    collection.countDocuments({ ...scope, status: "published" }),
+  ]);
+  return { all, draft, published };
+}
+
+export async function getAdminBlogPost(id, role = "admin") {
+  if (!isValidBlogPostId(id)) return null;
+  const post = await (await getPostsCollection()).findOne({
+    _id: new ObjectId(id),
+  });
+  if (!post) return null;
+  if (!canEditBlogPost({ role }, post)) return null;
+  return toPublicPost(post);
 }
 
 export async function listPublishedBlogPosts() {

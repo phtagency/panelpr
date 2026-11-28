@@ -21,9 +21,6 @@ export async function generateMetadata() {
     metadataBase: new URL("https://panelpr.com"),
     title: settings.browserTitle,
     description: settings.metaDescription,
-    alternates: {
-      canonical: "/",
-    },
     robots: {
       index: true,
       follow: true,
@@ -38,7 +35,7 @@ export async function generateMetadata() {
       type: "website",
       title: settings.browserTitle,
       description: settings.metaDescription,
-      url: "https://panelpr.com/",
+      url: "/",
       siteName: settings.siteName,
     },
     twitter: {

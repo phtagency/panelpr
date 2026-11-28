@@ -28,7 +28,7 @@ function PricingCard({ name, description, amount, features, recommended }) {
       }`}
     >
       {recommended ? (
-        <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-brand px-5 py-1.5 text-xs font-bold tracking-wide text-white uppercase">
+        <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-brand px-5 py-1.5 text-xs font-bold tracking-wide text-brand-ink uppercase">
           Recommended
         </span>
       ) : null}
