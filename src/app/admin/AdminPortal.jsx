@@ -186,6 +186,22 @@ function Overview({ user, onNavigate }) {
       description: "Create, review, and publish articles.",
       icon: FileText,
     },
+    {
+      id: "integrations",
+      title: "Integrations",
+      description: "Review the tools available in this workspace.",
+      icon: Plug,
+    },
+    ...(user.role === "admin"
+      ? [
+          {
+            id: "users",
+            title: "User management",
+            description: "Manage editor and admin access.",
+            icon: UsersRound,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -299,6 +315,9 @@ function Overview({ user, onNavigate }) {
                 ["blog", "Manage blog posts", FileText],
                 ["identity", "Update site identity", PanelsTopLeft],
                 ["seo", "Edit search appearance", Search],
+                ...(user.role === "admin"
+                  ? [["users", "Manage user access", UsersRound]]
+                  : []),
               ].map(([id, label, Icon]) => (
                 <button
                   key={id}
