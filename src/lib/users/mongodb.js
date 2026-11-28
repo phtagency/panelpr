@@ -5,6 +5,12 @@ import { isGoogleIdentity } from "@/lib/firebase/identity";
 let userIndexesPromise;
 const allowedRoles = new Set(["user", "editor", "admin"]);
 
+// sessionVersion is incremented whenever a user's authorization state changes
+// (role assignment/revocation, deactivation). Bumping it invalidates all cached
+// admin sessions for that user, enabling near-instant force revocation without
+// waiting for Firebase's own revocation propagation.
+const SESSION_VERSION_FIELD = "sessionVersion";
+
 async function getUsersCollection() {
   const collection = (await getMongoDb()).collection("users");
 
@@ -104,12 +110,18 @@ export async function registerGoogleUser(identity, { legacyAdmin = false } = {})
     provider: "google.com",
     updatedAt: now,
     lastLoginAt: now,
+    [SESSION_VERSION_FIELD]: 0,
   };
   await collection.updateOne(
     { firebaseUid },
     {
       $set: set,
-      $setOnInsert: { firebaseUid, role: "user", createdAt: now },
+      $setOnInsert: {
+        firebaseUid,
+        role: "user",
+        createdAt: now,
+        [SESSION_VERSION_FIELD]: 0,
+      },
     },
     { upsert: true },
   );
@@ -124,35 +136,65 @@ export async function registerGoogleUser(identity, { legacyAdmin = false } = {})
   return toUserProfile(await collection.findOne({ firebaseUid }));
 }
 
-export async function listUsers(limit = 50, skip = 0) {
+export async function listUsers(limit = 50, cursor = null) {
   const collection = await getUsersCollection();
-  const records = await collection
-    .find(
-      {},
-      {
-        projection: {
-          firebaseUid: 1,
-          email: 1,
-          name: 1,
-          photoUrl: 1,
-          emailVerified: 1,
-          provider: 1,
-          role: 1,
-          createdAt: 1,
-          lastLoginAt: 1,
+  const query = {};
+
+  if (cursor) {
+    try {
+      const { lastLoginAt, firebaseUid } = JSON.parse(
+        Buffer.from(cursor, "base64url").toString("utf-8"),
+      );
+      // Cursor-based pagination: find rows strictly after the cursor point
+      // using the (lastLoginAt, firebaseUid) sort tuple. This avoids
+      // skip-based pagination which can duplicate or skip rows when users
+      // sign in between pages.
+      query.$or = [
+        { lastLoginAt: { $lt: new Date(lastLoginAt) } },
+        {
+          lastLoginAt: new Date(lastLoginAt),
+          firebaseUid: { $lt: firebaseUid },
         },
+      ];
+    } catch {
+      // Invalid cursor: start from the beginning.
+    }
+  }
+
+  const records = await collection
+    .find(query, {
+      projection: {
+        firebaseUid: 1,
+        email: 1,
+        name: 1,
+        photoUrl: 1,
+        emailVerified: 1,
+        provider: 1,
+        role: 1,
+        createdAt: 1,
+        lastLoginAt: 1,
       },
-    )
-    .sort({ lastLoginAt: -1, createdAt: -1 })
-    .skip(skip)
+    })
+    .sort({ lastLoginAt: -1, _id: -1 })
     .limit(limit + 1)
     .toArray();
 
   const users = records.slice(0, limit);
+  let nextCursor = null;
+  if (records.length > limit) {
+    const last = users[users.length - 1];
+    nextCursor = Buffer.from(
+      JSON.stringify({
+        lastLoginAt: last.lastLoginAt,
+        firebaseUid: last.uid,
+      }),
+    ).toString("base64url");
+  }
+
   return {
     users: users.map(toUserProfile),
     hasMore: records.length > limit,
-    nextSkip: skip + users.length,
+    nextCursor,
   };
 }
 
@@ -189,4 +231,22 @@ export async function assignUserRole(firebaseUid, role) {
   return {
     user: toUserProfile(await collection.findOne({ firebaseUid })),
   };
+}
+
+export async function getUserSessionVersion(firebaseUid) {
+  if (typeof firebaseUid !== "string" || !firebaseUid) return null;
+  const user = await (await getUsersCollection()).findOne(
+    { firebaseUid },
+    { projection: { [SESSION_VERSION_FIELD]: 1 } },
+  );
+  return user?.[SESSION_VERSION_FIELD] ?? null;
+}
+
+export async function bumpSessionVersion(firebaseUid) {
+  if (typeof firebaseUid !== "string" || !firebaseUid) return null;
+  const result = await (await getUsersCollection()).updateOne(
+    { firebaseUid },
+    { $inc: { [SESSION_VERSION_FIELD]: 1 } },
+  );
+  return result.modifiedCount > 0;
 }

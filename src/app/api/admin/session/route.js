@@ -10,6 +10,7 @@ import {
   isInvalidFirebaseCredentialError,
 } from "@/lib/firebase/admin";
 import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
+import { checkRateLimit, getRateLimitHeaders } from "@/lib/admin/rate-limit";
 import {
   getUserByFirebaseUid,
   registerGoogleUser,
@@ -17,10 +18,10 @@ import {
 
 const sessionDurationSeconds = ADMIN_SESSION_DURATION_MS / 1000;
 
-function jsonResponse(body, status = 200) {
+function jsonResponse(body, status = 200, extraHeaders = {}) {
   return NextResponse.json(body, {
     status,
-    headers: { "Cache-Control": "no-store" },
+    headers: { "Cache-Control": "no-store", ...extraHeaders },
   });
 }
 
@@ -42,6 +43,19 @@ export async function POST(request) {
   if (!isSameOriginRequest(request)) {
     recordSessionOutcome("denied", startedAt);
     return jsonResponse({ error: "Request origin is not allowed." }, 403);
+  }
+
+  // Per-IP rate limit check (before any expensive work).
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  const clientIp = forwardedFor ? forwardedFor.split(",")[0].trim() : "unknown";
+  const ipLimit = checkRateLimit(clientIp, "");
+  if (!ipLimit.allowed) {
+    recordSessionOutcome("denied", startedAt);
+    return jsonResponse(
+      { error: "Too many sign-in attempts. Please try again later." },
+      429,
+      getRateLimitHeaders(ipLimit),
+    );
   }
 
   if (getAdminAuthConfigurationIssue()) {
@@ -101,6 +115,17 @@ export async function POST(request) {
     return jsonResponse(
       { error: "Please sign in with a verified Google account and try again." },
       401,
+    );
+  }
+
+  // Per-email rate limit check (after we have the verified email).
+  const emailLimit = checkRateLimit(clientIp, identity.email);
+  if (!emailLimit.allowed) {
+    recordSessionOutcome("denied", startedAt);
+    return jsonResponse(
+      { error: "Too many sign-in attempts for this account. Please try again later." },
+      429,
+      getRateLimitHeaders(emailLimit),
     );
   }
 

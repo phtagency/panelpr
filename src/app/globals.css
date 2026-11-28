@@ -113,6 +113,43 @@
   --info-bg: #101d2b;
 }
 
+[data-theme="light"] .admin-shell {
+  color-scheme: light;
+  --page: #f7f8fb;
+  --surface: #ffffff;
+  --surface-alt: #f3f4f8;
+  --ink: #10131a;
+  --ink-secondary: #5b6474;
+  --muted: #8b94a8;
+  --line: #e4e7ee;
+  --line-light: #f0f1f5;
+  --brand: #6d28d9;
+  --brand-light: #8b5cf6;
+  --brand-dark: #4c1d95;
+  --brand-bg: #f5f0ff;
+  --brand-ink: #ffffff;
+  --accent: #f59e0b;
+  --accent-dark: #d97706;
+  --mint: #10b981;
+  --mint-bg: #ecfdf5;
+
+  /* admin surfaces */
+  --panel: #ffffff;
+  --panel-raised: #f7f6fb;
+  --chrome: #ffffff;
+  --line-strong: #d8d3e6;
+
+  /* semantic status */
+  --success: #047857;
+  --success-bg: #ecfdf5;
+  --warning: #b45309;
+  --warning-bg: #fffbeb;
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+  --info: #1d4ed8;
+  --info-bg: #eff6ff;
+}
+
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);

@@ -13,14 +13,17 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Moon,
   PanelsTopLeft,
   Search,
+  Sun,
   UsersRound,
 } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Dialog from "@/components/ui/Dialog";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "next-themes";
 import { initialsFor } from "@/lib/format";
 
 const navGroups = [
@@ -116,6 +119,7 @@ function AdminShellInner({ user, children }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const { setTheme, theme: currentTheme } = useTheme();
 
   const groups = useMemo(
     () => navGroups.filter((group) => !group.adminOnly || user.role === "admin"),
@@ -352,6 +356,26 @@ function AdminShellInner({ user, children }) {
                         {user.role} access
                       </Badge>
                     </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() =>
+                        setTheme(currentTheme === "dark" ? "light" : "dark")
+                      }
+                      className="flex w-full items-center gap-2 rounded-control px-2 py-2 text-sm text-ink-secondary transition hover:bg-white/[0.05] hover:text-ink"
+                    >
+                      {currentTheme === "dark" ? (
+                        <>
+                          <Sun size={15} aria-hidden="true" />
+                          Light mode
+                        </>
+                      ) : (
+                        <>
+                          <Moon size={15} aria-hidden="true" />
+                          Dark mode
+                        </>
+                      )}
+                    </button>
                     <div className="my-1 h-px bg-line" />
                     <Link
                       role="menuitem"

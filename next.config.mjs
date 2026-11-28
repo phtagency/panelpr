@@ -17,6 +17,7 @@ const nextConfig = {
       },
     },
   },
+  serverExternalPackages: ["firebase-admin", "firebase-admin/auth"],
 };
 
 export default nextConfig;

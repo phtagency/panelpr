@@ -1,7 +1,12 @@
 import { metric } from "@vercel/functions";
 import { NextResponse } from "next/server";
 import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
-import { assignUserRole, listUsers } from "@/lib/users/mongodb";
+import {
+  assignUserRole,
+  bumpSessionVersion,
+  listUsers,
+} from "@/lib/users/mongodb";
+import { invalidateCachedSessionsForUser } from "@/lib/firebase/admin";
 
 const userListLimit = 50;
 const allowedRoles = new Set(["user", "editor", "admin"]);
@@ -35,14 +40,9 @@ export async function GET(request) {
       return jsonResponse({ error: "Administrator access is required." }, 403);
     }
 
-    const rawSkip = new URL(request.url).searchParams.get("skip") ?? "0";
-    const skip = Number(rawSkip);
-    if (!Number.isSafeInteger(skip) || skip < 0 || skip > 100_000) {
-      recordUsersMetric("list", "denied", startedAt);
-      return jsonResponse({ error: "The requested user page is invalid." }, 400);
-    }
+    const cursor = new URL(request.url).searchParams.get("cursor") ?? null;
 
-    const result = await listUsers(userListLimit, skip);
+    const result = await listUsers(userListLimit, cursor);
     recordUsersMetric("list", "success", startedAt);
     return jsonResponse(result);
   } catch {
@@ -110,6 +110,12 @@ export async function PATCH(request) {
       recordUsersMetric("role_updates", "denied", startedAt);
       return jsonResponse({ error: result.error }, result.status);
     }
+
+    // Bump the target user's sessionVersion and invalidate any cached admin
+    // sessions so the role change takes effect immediately (within one cache
+    // TTL window) instead of waiting for Firebase revocation propagation.
+    await bumpSessionVersion(body.firebaseUid);
+    invalidateCachedSessionsForUser(body.firebaseUid);
 
     recordUsersMetric("role_updates", "success", startedAt);
     return jsonResponse({ user: result.user });
