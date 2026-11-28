@@ -4,12 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import AdminBlog from "./AdminBlog";
 
 const navigation = [
   { id: "overview", label: "Overview", icon: "grid" },
   { id: "identity", label: "Site identity", icon: "layers" },
   { id: "homepage", label: "Homepage", icon: "home" },
   { id: "seo", label: "SEO & metadata", icon: "search" },
+  { id: "blog", label: "Blog posts", icon: "edit" },
   { id: "integrations", label: "Integrations", icon: "settings" },
 ];
 
@@ -196,6 +198,7 @@ function Overview({ user, onNavigate }) {
               ["identity", "Site identity", "Title, brand name and logo"],
               ["homepage", "Homepage content", "Hero copy and primary action"],
               ["seo", "SEO & metadata", "Browser title and description"],
+              ["blog", "Blog posts", "Write and publish articles"],
             ].map(([id, title, description]) => (
               <button
                 key={id}
@@ -455,6 +458,28 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
               Update your brand, homepage content and search appearance from
               one secure workspace.
             </p>
+            <div className="mt-10 grid max-w-lg gap-3 sm:grid-cols-3">
+              {[
+                ["01", "Brand control", "Keep your identity consistent."],
+                ["02", "Search ready", "Shape how people find you."],
+                ["03", "Secure access", "Private tools for your team."],
+              ].map(([number, title, description]) => (
+                <div
+                  key={title}
+                  className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm"
+                >
+                  <p className="text-xs font-semibold tracking-[0.14em] text-white/50">
+                    {number}
+                  </p>
+                  <p className="mt-5 text-sm font-semibold text-white">
+                    {title}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-white/65">
+                    {description}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
           <p className="relative text-sm text-white/65">
             Private access for authorized Panel PR administrators.
@@ -472,7 +497,13 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                 className="rounded-xl"
               />
             </div>
-            <p className="text-sm font-semibold text-brand">Welcome back</p>
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-sm font-semibold text-brand">Welcome back</p>
+              <span className="inline-flex items-center gap-2 rounded-full bg-mint-bg px-3 py-1.5 text-[11px] font-semibold text-mint">
+                <span className="h-1.5 w-1.5 rounded-full bg-mint" />
+                Private workspace
+              </span>
+            </div>
             <h2 className="mt-2 font-display text-3xl font-bold tracking-tight">
               Sign in to your dashboard
             </h2>
@@ -584,6 +615,8 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                         ? "⌂"
                         : icon === "search"
                           ? "⌕"
+                          : icon === "edit"
+                            ? "✎"
                           : "⚙"}
                 </span>
                 {label}
@@ -875,6 +908,8 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                 </div>
               </section>
             ) : null}
+
+            {activePanel === "blog" ? <AdminBlog /> : null}
           </div>
         </section>
       </div>

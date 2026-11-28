@@ -1,0 +1,271 @@
+import "server-only";
+import { ObjectId } from "mongodb";
+import { io } from "next/cache";
+import { cache } from "react";
+import sanitizeHtml from "sanitize-html";
+import { getMongoDb, hasMongoConfiguration } from "@/lib/mongodb";
+
+const blogCollection = "blog_posts";
+const maximumContentLength = 30_000;
+let blogSlugIndexPromise;
+
+function sanitizeBlogHtml(content) {
+  return sanitizeHtml(content, {
+    allowedTags: [
+      "p",
+      "br",
+      "h2",
+      "h3",
+      "h4",
+      "strong",
+      "b",
+      "em",
+      "i",
+      "u",
+      "s",
+      "blockquote",
+      "ul",
+      "ol",
+      "li",
+      "a",
+      "hr",
+    ],
+    allowedAttributes: { a: ["href"] },
+    allowedSchemes: ["http", "https", "mailto"],
+    allowProtocolRelative: false,
+  });
+}
+
+function escapeHtml(value) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function plainTextToHtml(content) {
+  return content
+    .split(/\n\s*\n/)
+    .map(
+      (paragraph) =>
+        `<p>${escapeHtml(paragraph).replaceAll("\n", "<br>")}</p>`,
+    )
+    .join("");
+}
+
+function toPublicPost(post) {
+  return {
+    id: post._id.toString(),
+    title: post.title,
+    slug: post.slug,
+    excerpt: post.excerpt,
+    content:
+      post.contentFormat === "html"
+        ? sanitizeBlogHtml(post.content)
+        : plainTextToHtml(post.content),
+    previousSlugs: Array.isArray(post.slugHistory) ? post.slugHistory : [],
+    status: post.status,
+    author: post.author,
+    publishedAt: post.publishedAt?.toISOString() ?? null,
+    updatedAt: post.updatedAt.toISOString(),
+  };
+}
+
+function createSlug(value) {
+  return (
+    value
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 100)
+      .replace(/-$/g, "") || "blog-post"
+  );
+}
+
+export function validateBlogPost(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { error: "Submit a blog post." };
+  }
+
+  const { title, excerpt, content, status } = input;
+  if (typeof title !== "string" || !title.trim() || title.trim().length > 140) {
+    return { error: "Title must be between 1 and 140 characters." };
+  }
+  if (
+    typeof excerpt !== "string" ||
+    !excerpt.trim() ||
+    excerpt.trim().length > 280
+  ) {
+    return { error: "Excerpt must be between 1 and 280 characters." };
+  }
+  if (
+    typeof content !== "string" ||
+    !content.trim() ||
+    content.length > 100_000
+  ) {
+    return {
+      error: "Article content must be provided and no larger than 100,000 characters.",
+    };
+  }
+  const safeContent = sanitizeBlogHtml(content);
+  const plainContent = sanitizeHtml(safeContent, {
+    allowedTags: [],
+    allowedAttributes: {},
+  });
+  if (!plainContent.trim() || plainContent.length > maximumContentLength) {
+    return {
+      error: `Article must include readable text and stay under ${maximumContentLength} characters.`,
+    };
+  }
+  if (status !== "draft" && status !== "published") {
+    return { error: "Choose whether to save the post as a draft or publish it." };
+  }
+
+  const slug =
+    typeof input.slug === "string" && input.slug.trim()
+      ? input.slug.trim().toLowerCase()
+      : createSlug(title.trim());
+  if (
+    slug.length > 100 ||
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
+  ) {
+    return {
+      error: "Slug may contain lowercase letters, numbers, and single hyphens.",
+    };
+  }
+
+  return {
+    post: {
+      title: title.trim(),
+      slug,
+      excerpt: excerpt.trim(),
+      content: safeContent,
+      contentFormat: "html",
+      status,
+    },
+  };
+}
+
+async function getPostsCollection() {
+  const collection = (await getMongoDb()).collection(blogCollection);
+  if (!blogSlugIndexPromise) {
+    blogSlugIndexPromise = collection
+      .createIndex({ slug: 1 }, { unique: true, name: "unique_blog_post_slug" })
+      .catch((error) => {
+        blogSlugIndexPromise = null;
+        throw error;
+      });
+  }
+  await blogSlugIndexPromise;
+  return collection;
+}
+
+export async function listAdminBlogPosts() {
+  const posts = await (await getPostsCollection())
+    .find({})
+    .sort({ updatedAt: -1 })
+    .toArray();
+  return posts.map(toPublicPost);
+}
+
+export async function listPublishedBlogPosts() {
+  await io();
+  if (!hasMongoConfiguration()) return [];
+  const posts = await (await getPostsCollection())
+    .find({ status: "published" })
+    .sort({ publishedAt: -1 })
+    .toArray();
+  return posts.map(toPublicPost);
+}
+
+export const getPublishedBlogPost = cache(async (slug) => {
+  await io();
+  if (!hasMongoConfiguration()) return null;
+  const collection = await getPostsCollection();
+  const post = await collection.findOne({
+    slug,
+    status: "published",
+  });
+  if (post) return toPublicPost(post);
+
+  const previousPost = await collection.findOne({
+    slugHistory: slug,
+    status: "published",
+  });
+  return previousPost
+    ? { ...toPublicPost(previousPost), redirectTo: previousPost.slug }
+    : null;
+});
+
+export function isValidBlogPostId(id) {
+  return typeof id === "string" && ObjectId.isValid(id);
+}
+
+export async function saveBlogPost({ id, post, adminAuthor }) {
+  const collection = await getPostsCollection();
+  const existing = id ? await collection.findOne({ _id: new ObjectId(id) }) : null;
+  if (id && !existing) return { error: "Blog post was not found.", status: 404 };
+
+  const conflictingPost = await collection.findOne({
+    $or: [{ slug: post.slug }, { slugHistory: post.slug }],
+    ...(existing ? { _id: { $ne: existing._id } } : {}),
+  });
+  if (conflictingPost) {
+    return {
+      error: "That URL slug is already in use. Choose a different slug.",
+      status: 409,
+    };
+  }
+
+  const now = new Date();
+  const slugHistory = Array.isArray(existing?.slugHistory)
+    ? [...existing.slugHistory]
+    : [];
+  if (existing && existing.slug !== post.slug) {
+    slugHistory.push(existing.slug);
+  }
+  const document = {
+    ...post,
+    slugHistory: [...new Set(slugHistory)].filter((slug) => slug !== post.slug),
+    author: existing?.author || adminAuthor,
+    publishedAt:
+      post.status === "published"
+        ? existing?.status === "published"
+          ? existing.publishedAt
+          : now
+        : null,
+    updatedAt: now,
+  };
+
+  try {
+    if (existing) {
+      await collection.updateOne({ _id: existing._id }, { $set: document });
+      return { post: toPublicPost({ ...existing, ...document }) };
+    }
+
+    const result = await collection.insertOne({
+      ...document,
+      createdAt: now,
+    });
+    return { post: toPublicPost({ _id: result.insertedId, ...document }) };
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === 11000) {
+      return {
+        error: "That URL slug is already in use. Choose a different slug.",
+        status: 409,
+      };
+    }
+    throw error;
+  }
+}
+
+export async function deleteBlogPost(id) {
+  const result = await (await getPostsCollection()).deleteOne({
+    _id: new ObjectId(id),
+  });
+  return result.deletedCount > 0;
+}

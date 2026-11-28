@@ -1,0 +1,128 @@
+import { revalidatePath } from "next/cache";
+import { NextResponse } from "next/server";
+import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
+import {
+  deleteBlogPost,
+  isValidBlogPostId,
+  listAdminBlogPosts,
+  saveBlogPost,
+  validateBlogPost,
+} from "@/lib/admin/blog";
+
+function jsonResponse(body, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+async function readRequestBody(request) {
+  const text = await request.text();
+  if (text.length > 150_000) {
+    return { error: "The blog post request is too large.", status: 413 };
+  }
+
+  try {
+    return { body: JSON.parse(text) };
+  } catch {
+    return { error: "A valid JSON request body is required.", status: 400 };
+  }
+}
+
+export async function GET() {
+  try {
+    const admin = await getRequestAdmin();
+    if (!admin) return jsonResponse({ error: "Admin authentication is required." }, 401);
+
+    const posts = await listAdminBlogPosts();
+    return jsonResponse({ posts });
+  } catch {
+    console.error("Admin blog posts could not be loaded from MongoDB.");
+    return jsonResponse(
+      { error: "Blog posts could not be loaded. Please try again later." },
+      503,
+    );
+  }
+}
+
+export async function POST(request) {
+  return writePost(request);
+}
+
+export async function PUT(request) {
+  return writePost(request);
+}
+
+async function writePost(request) {
+  if (!isSameOriginRequest(request)) {
+    return jsonResponse({ error: "Request origin is not allowed." }, 403);
+  }
+
+  try {
+    const admin = await getRequestAdmin();
+    if (!admin) return jsonResponse({ error: "Admin authentication is required." }, 401);
+
+    const parsed = await readRequestBody(request);
+    if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status);
+
+    const id = request.method === "PUT" ? parsed.body?.id : undefined;
+    if (request.method === "PUT" && !isValidBlogPostId(id)) {
+      return jsonResponse({ error: "A valid blog post ID is required." }, 400);
+    }
+
+    const validation = validateBlogPost(parsed.body?.post);
+    if (!validation.post) {
+      return jsonResponse({ error: validation.error }, 400);
+    }
+
+    const result = await saveBlogPost({
+      id,
+      post: validation.post,
+      adminAuthor: admin.name || "Panel PR",
+    });
+    if (result.error) return jsonResponse({ error: result.error }, result.status);
+
+    revalidatePath("/blog");
+    revalidatePath(`/blog/${result.post.slug}`);
+    for (const previousSlug of result.post.previousSlugs) {
+      revalidatePath(`/blog/${previousSlug}`);
+    }
+    return jsonResponse({ post: result.post }, request.method === "POST" ? 201 : 200);
+  } catch {
+    console.error("Admin blog post could not be saved to MongoDB.");
+    return jsonResponse(
+      { error: "Blog post could not be saved. Please try again later." },
+      503,
+    );
+  }
+}
+
+export async function DELETE(request) {
+  if (!isSameOriginRequest(request)) {
+    return jsonResponse({ error: "Request origin is not allowed." }, 403);
+  }
+
+  try {
+    const admin = await getRequestAdmin();
+    if (!admin) return jsonResponse({ error: "Admin authentication is required." }, 401);
+
+    const parsed = await readRequestBody(request);
+    if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status);
+    if (!isValidBlogPostId(parsed.body?.id)) {
+      return jsonResponse({ error: "A valid blog post ID is required." }, 400);
+    }
+
+    const deleted = await deleteBlogPost(parsed.body.id);
+    if (!deleted) return jsonResponse({ error: "Blog post was not found." }, 404);
+
+    revalidatePath("/blog");
+    revalidatePath("/blog/[slug]", "page");
+    return jsonResponse({ ok: true });
+  } catch {
+    console.error("Admin blog post could not be deleted from MongoDB.");
+    return jsonResponse(
+      { error: "Blog post could not be deleted. Please try again later." },
+      503,
+    );
+  }
+}

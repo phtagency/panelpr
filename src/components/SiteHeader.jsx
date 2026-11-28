@@ -10,6 +10,7 @@ import {
 import { bookingUrl } from "@/lib/site-content";
 
 const links = [
+  ["Blog", "/blog"],
   ["Services", "/#services"],
   ["Pricing", "/#pricing"],
   ["Case Studies", "/#cases"],

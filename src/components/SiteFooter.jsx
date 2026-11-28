@@ -9,6 +9,7 @@ import { bookingUrl } from "@/lib/site-content";
 
 const links = [
   ["Home", "/"],
+  ["Blog", "/blog"],
   ["Services", "/google-knowledge-panel-service/"],
   ["Founder", "/shovon-ahmed/"],
   ["Pricing", "/#pricing"],

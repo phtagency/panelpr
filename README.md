@@ -52,6 +52,13 @@ homepage hero and root-page metadata read those saved values. Logo URLs may be
 site-relative paths or HTTPS URLs; file uploads require a separate storage
 provider.
 
+The dashboard's **Blog posts** section lets administrators create drafts,
+publish, edit, and delete articles with formatted headings, emphasis, links,
+quotes, and lists. Article slugs can be customized; changing a slug permanently
+redirects earlier URLs to the latest address. Published articles appear at
+`/blog` and `/blog/<slug>`, while drafts remain private to the admin API. Blog
+content is stored in the MongoDB `blog_posts` collection.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
