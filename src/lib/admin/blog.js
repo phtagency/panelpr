@@ -164,9 +164,13 @@ async function getPostsCollection() {
   return collection;
 }
 
-export async function listAdminBlogPosts() {
+export async function listAdminBlogPosts(role = "admin") {
   const posts = await (await getPostsCollection())
-    .find({})
+    .find(
+      role === "editor"
+        ? { createdByRole: { $type: "string", $ne: "admin" } }
+        : {},
+    )
     .sort({ updatedAt: -1 })
     .toArray();
   return posts.map(toPublicPost);
@@ -205,10 +209,28 @@ export function isValidBlogPostId(id) {
   return typeof id === "string" && ObjectId.isValid(id);
 }
 
-export async function saveBlogPost({ id, post, adminAuthor }) {
+function canEditBlogPost(user, post) {
+  return (
+    user.role === "admin" ||
+    (user.role === "editor" &&
+      typeof post.createdByRole === "string" &&
+      post.createdByRole !== "admin")
+  );
+}
+
+export async function saveBlogPost({ id, post, user }) {
   const collection = await getPostsCollection();
   const existing = id ? await collection.findOne({ _id: new ObjectId(id) }) : null;
   if (id && !existing) return { error: "Blog post was not found.", status: 404 };
+  if (existing && !canEditBlogPost(user, existing)) {
+    return {
+      error: "You don't have permission to change this post.",
+      status: 403,
+    };
+  }
+  if (user.role !== "admin" && user.role !== "editor") {
+    return { error: "Blog editing access is required.", status: 403 };
+  }
 
   const conflictingPost = await collection.findOne({
     $or: [{ slug: post.slug }, { slugHistory: post.slug }],
@@ -231,7 +253,9 @@ export async function saveBlogPost({ id, post, adminAuthor }) {
   const document = {
     ...post,
     slugHistory: [...new Set(slugHistory)].filter((slug) => slug !== post.slug),
-    author: existing?.author || adminAuthor,
+    author: existing?.author || user.name || user.email,
+    createdByUid: existing?.createdByUid || user.uid,
+    createdByRole: existing?.createdByRole || user.role,
     publishedAt:
       post.status === "published"
         ? existing?.status === "published"
@@ -263,9 +287,17 @@ export async function saveBlogPost({ id, post, adminAuthor }) {
   }
 }
 
-export async function deleteBlogPost(id) {
-  const result = await (await getPostsCollection()).deleteOne({
-    _id: new ObjectId(id),
-  });
-  return result.deletedCount > 0;
+export async function deleteBlogPost(id, user) {
+  const collection = await getPostsCollection();
+  const existing = await collection.findOne({ _id: new ObjectId(id) });
+  if (!existing) return { error: "Blog post was not found.", status: 404 };
+  if (!canEditBlogPost(user, existing)) {
+    return {
+      error: "You don't have permission to change this post.",
+      status: 403,
+    };
+  }
+
+  const result = await collection.deleteOne({ _id: existing._id });
+  return { deleted: result.deletedCount > 0 };
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
 
 const emptyPost = {
   title: "",
@@ -136,6 +137,8 @@ function formatDate(value) {
 }
 
 export default function AdminBlog() {
+  const { user } = useAuth();
+  const isEditor = user.role === "editor";
   const [posts, setPosts] = useState([]);
   const [post, setPost] = useState(emptyPost);
   const [editingId, setEditingId] = useState(null);
@@ -306,7 +309,9 @@ export default function AdminBlog() {
           <p className="text-sm font-semibold text-brand">Content studio</p>
           <h1 className="mt-2 font-display text-3xl font-bold">Blog posts</h1>
           <p className="mt-2 text-sm text-muted">
-            Write articles, save drafts, and publish them to your public blog.
+            {isEditor
+              ? "Edit and publish available posts. Administrator posts are restricted."
+              : "Write articles, save drafts, and publish them to your public blog."}
           </p>
         </div>
         <button
@@ -333,7 +338,9 @@ export default function AdminBlog() {
         <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <div className="mb-5 flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold">Your articles</h2>
+              <h2 className="font-display text-lg font-bold">
+                {isEditor ? "Available articles" : "Your articles"}
+              </h2>
               <p className="mt-1 text-xs text-muted">
                 {posts.length} {posts.length === 1 ? "post" : "posts"}
               </p>

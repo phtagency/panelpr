@@ -2,9 +2,17 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import AdminBlog from "./AdminBlog";
+import { useAuth } from "@/context/AuthContext";
+
+const AdminBlog = dynamic(() => import("./AdminBlog"), {
+  loading: () => <p className="text-sm text-muted">Loading the blog editor…</p>,
+});
+const AdminUsers = dynamic(() => import("./AdminUsers"), {
+  loading: () => <p className="text-sm text-muted">Loading user management…</p>,
+});
 
 const navigation = [
   { id: "overview", label: "Overview", icon: "grid" },
@@ -13,6 +21,7 @@ const navigation = [
   { id: "seo", label: "SEO & metadata", icon: "search" },
   { id: "blog", label: "Blog posts", icon: "edit" },
   { id: "integrations", label: "Integrations", icon: "settings" },
+  { id: "users", label: "User management", icon: "users" },
 ];
 
 const initialSettings = {
@@ -254,10 +263,12 @@ function Overview({ user, onNavigate }) {
   );
 }
 
-export default function AdminPortal({ initialUser, configurationIssue }) {
+export default function AdminPortal({ configurationIssue }) {
   const router = useRouter();
-  const [user, setUser] = useState(initialUser);
-  const [activePanel, setActivePanel] = useState("overview");
+  const { user, login, logout } = useAuth();
+  const [activePanel, setActivePanel] = useState(
+    user?.role === "editor" ? "blog" : "overview",
+  );
   const [settings, setSettings] = useState(initialSettings);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -269,7 +280,13 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
-    if (!user) return undefined;
+    if (
+      user?.role !== "admin" ||
+      !["identity", "homepage", "seo"].includes(activePanel) ||
+      isSettingsReady
+    ) {
+      return undefined;
+    }
 
     const controller = new AbortController();
     async function loadSettings() {
@@ -302,7 +319,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
 
     loadSettings();
     return () => controller.abort();
-  }, [user]);
+  }, [activePanel, isSettingsReady, user?.role, user?.uid]);
 
   function updateSetting(name, value) {
     setSettingsSaved(false);
@@ -340,9 +357,6 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
   async function signInWithGoogle() {
     setErrorMessage("");
     setIsSigningIn(true);
-    let auth;
-    let signedIn = false;
-    let signedInUser = null;
 
     try {
       const [
@@ -359,48 +373,31 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
         import("@firebase/auth"),
       ]);
 
-      auth = getFirebaseClientAuth();
+      const auth = getFirebaseClientAuth();
       await setPersistence(auth, inMemoryPersistence);
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       const result = await signInWithPopup(auth, provider);
       const idToken = await result.user.getIdToken();
       await signOut(auth);
-      const response = await fetch("/api/admin/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ idToken }),
-      });
-      const payload = await response.json();
-
-      if (!response.ok) {
-        setErrorMessage(
-          response.status === 403
-            ? "This Google account doesn't have access to the admin dashboard. Please use an approved account."
-            : response.status === 401
-              ? "Your sign-in has expired. Please try again."
-              : "We couldn't complete sign-in. Please try again later.",
-        );
+      const session = await login(idToken);
+      if (!session.success) {
+        if (session.code === "ROLE_REQUIRED") {
+          router.push("/admin/404");
+          return;
+        }
+        setErrorMessage(session.error);
         return;
       }
 
-      signedInUser = {
-        name: result.user.displayName ?? result.user.email,
-        email: result.user.email,
-      };
-      signedIn = true;
-    } catch (error) {
+      setActivePanel(session.user.role === "editor" ? "blog" : "overview");
+      router.refresh();
+    } catch {
       setErrorMessage(
         "We couldn't complete sign-in. Please try again or contact the site administrator.",
       );
     } finally {
       setIsSigningIn(false);
-    }
-
-    if (signedIn) {
-      setUser(signedInUser);
-      router.refresh();
     }
   }
 
@@ -409,16 +406,13 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
     setIsSigningOut(true);
 
     try {
-      const response = await fetch("/api/admin/session", {
-        method: "DELETE",
-        credentials: "same-origin",
-      });
-      if (!response.ok) {
-        throw new Error("Sign-out request failed.");
+      const result = await logout();
+      if (!result.success) {
+        setErrorMessage(result.error);
+        return;
       }
-      setUser(null);
       router.refresh();
-    } catch (error) {
+    } catch {
       setErrorMessage(
         "We couldn't sign you out completely. Please refresh the page and try again.",
       );
@@ -506,8 +500,8 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
               Sign in to your dashboard
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-muted">
-              Continue with the approved Google account for your admin access.
-              No password sign-in is available.
+              Continue with Google. Your account is saved automatically; an
+              administrator can grant dashboard access when needed.
             </p>
 
             {configurationIssue ? (
@@ -549,8 +543,8 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                 ◈
               </span>
               <p className="text-xs leading-relaxed text-muted">
-                Access is limited to approved administrators. Use the Google
-                account linked to your admin access.
+                If your account does not have dashboard access yet, we’ll show
+                you how to request it.
               </p>
             </div>
             <Link
@@ -565,8 +559,13 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
     );
   }
 
+  const visibleNavigation =
+    user.role === "admin"
+      ? navigation
+      : navigation.filter((item) => item.id === "blog");
   const activeNavigation =
-    navigation.find((item) => item.id === activePanel) ?? navigation[0];
+    visibleNavigation.find((item) => item.id === activePanel) ??
+    visibleNavigation[0];
   const setField = (name) => (value) => updateSetting(name, value);
 
   return (
@@ -595,7 +594,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
             Workspace
           </p>
           <nav aria-label="Admin navigation" className="space-y-1">
-            {navigation.map(({ id, label, icon }) => (
+            {visibleNavigation.map(({ id, label, icon }) => (
               <button
                 key={id}
                 type="button"
@@ -618,7 +617,9 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
                           ? "⌕"
                           : icon === "edit"
                             ? "✎"
-                          : "⚙"}
+                            : icon === "users"
+                              ? "♙"
+                              : "⚙"}
                 </span>
                 {label}
               </button>
@@ -626,9 +627,13 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
           </nav>
 
           <div className="mt-auto rounded-2xl border border-line bg-page p-4">
-            <p className="text-xs font-semibold">Need help?</p>
+            <p className="text-xs font-semibold">
+              {user.role === "admin" ? "Need help?" : "Content workspace"}
+            </p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              Site settings are stored and published through MongoDB.
+              {user.role === "admin"
+                ? "Site settings are stored and published through MongoDB."
+                : "Manage blog posts from this workspace."}
             </p>
           </div>
         </aside>
@@ -653,7 +658,9 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
             <div className="flex items-center gap-3">
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-semibold">{user.name}</p>
-                <p className="text-xs text-muted">{user.email}</p>
+                <p className="text-xs text-muted">
+                  {user.email} · {user.role}
+                </p>
               </div>
               <div
                 className="grid h-10 w-10 place-items-center rounded-full bg-brand/10 font-semibold text-brand"
@@ -674,7 +681,7 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
 
           <div className="border-b border-line bg-surface px-5 py-3 lg:hidden">
             <nav aria-label="Admin navigation" className="flex gap-2 overflow-x-auto">
-              {navigation.map(({ id, label }) => (
+              {visibleNavigation.map(({ id, label }) => (
                 <button
                   key={id}
                   type="button"
@@ -911,6 +918,9 @@ export default function AdminPortal({ initialUser, configurationIssue }) {
             ) : null}
 
             {activePanel === "blog" ? <AdminBlog /> : null}
+            {activePanel === "users" && user.role === "admin" ? (
+              <AdminUsers />
+            ) : null}
           </div>
         </section>
       </div>

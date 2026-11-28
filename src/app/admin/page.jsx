@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import AdminPortal from "./AdminPortal";
+import AuthProvider from "@/context/AuthProvider";
 import {
   ADMIN_SESSION_COOKIE,
   getAdminAuthConfigurationIssue,
@@ -56,10 +57,9 @@ async function AdminContent() {
   const { adminUser, configurationIssue } = await getAdminPageData();
 
   return (
-    <AdminPortal
-      initialUser={adminUser}
-      configurationIssue={configurationIssue}
-    />
+    <AuthProvider initialUser={adminUser}>
+      <AdminPortal configurationIssue={configurationIssue} />
+    </AuthProvider>
   );
 }
 

@@ -55,12 +55,6 @@ function SiteHeaderContent({ settings }) {
               </a>
             ))}
             <ThemeToggle />
-            <Link
-              href="/login"
-              className="rounded-lg px-3.5 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-alt hover:text-ink"
-            >
-              Sign in
-            </Link>
             <LinkButton
               href={bookingUrl}
               small
@@ -98,12 +92,6 @@ function SiteHeaderContent({ settings }) {
                     {label}
                   </a>
                 ))}
-                <Link
-                  href="/login"
-                  className="rounded-lg px-3 py-2.5 text-sm font-medium text-ink-secondary hover:bg-surface-alt hover:text-ink"
-                >
-                  Sign in
-                </Link>
                 <LinkButton
                   href={bookingUrl}
                   small

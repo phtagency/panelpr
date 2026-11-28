@@ -1,3 +1,4 @@
+import { metric } from "@vercel/functions";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
@@ -16,6 +17,30 @@ function jsonResponse(body, status = 200) {
   });
 }
 
+function withBlogMetrics(operation, handler) {
+  return async (...args) => {
+    const startedAt = performance.now();
+    let outcome = "error";
+    try {
+      const response = await handler(...args);
+      outcome =
+        response.status >= 500
+          ? "error"
+          : response.status >= 400
+            ? "denied"
+            : "success";
+      return response;
+    } finally {
+      metric("admin.blog.operations", 1, { operation, outcome });
+      metric(
+        `admin.blog.${operation}_duration_ms`,
+        performance.now() - startedAt,
+        { outcome },
+      );
+    }
+  };
+}
+
 async function readRequestBody(request) {
   const text = await request.text();
   if (text.length > 150_000) {
@@ -29,12 +54,12 @@ async function readRequestBody(request) {
   }
 }
 
-export async function GET() {
+export const GET = withBlogMetrics("list", async () => {
   try {
     const admin = await getRequestAdmin();
     if (!admin) return jsonResponse({ error: "Admin authentication is required." }, 401);
 
-    const posts = await listAdminBlogPosts();
+    const posts = await listAdminBlogPosts(admin.role);
     return jsonResponse({ posts });
   } catch {
     console.error("Admin blog posts could not be loaded from MongoDB.");
@@ -43,15 +68,11 @@ export async function GET() {
       503,
     );
   }
-}
+});
 
-export async function POST(request) {
-  return writePost(request);
-}
+export const POST = withBlogMetrics("writes", (request) => writePost(request));
 
-export async function PUT(request) {
-  return writePost(request);
-}
+export const PUT = withBlogMetrics("writes", (request) => writePost(request));
 
 async function writePost(request) {
   if (!isSameOriginRequest(request)) {
@@ -78,7 +99,7 @@ async function writePost(request) {
     const result = await saveBlogPost({
       id,
       post: validation.post,
-      adminAuthor: admin.name || "Panel PR",
+      user: admin,
     });
     if (result.error) return jsonResponse({ error: result.error }, result.status);
 
@@ -97,7 +118,7 @@ async function writePost(request) {
   }
 }
 
-export async function DELETE(request) {
+export const DELETE = withBlogMetrics("deletes", async (request) => {
   if (!isSameOriginRequest(request)) {
     return jsonResponse({ error: "Request origin is not allowed." }, 403);
   }
@@ -112,8 +133,11 @@ export async function DELETE(request) {
       return jsonResponse({ error: "A valid blog post ID is required." }, 400);
     }
 
-    const deleted = await deleteBlogPost(parsed.body.id);
-    if (!deleted) return jsonResponse({ error: "Blog post was not found." }, 404);
+    const result = await deleteBlogPost(parsed.body.id, admin);
+    if (result.error) return jsonResponse({ error: result.error }, result.status);
+    if (!result.deleted) {
+      return jsonResponse({ error: "Blog post was not found." }, 404);
+    }
 
     revalidatePath("/blog");
     revalidatePath("/blog/[slug]", "page");
@@ -125,4 +149,4 @@ export async function DELETE(request) {
       503,
     );
   }
-}
+});

@@ -1,107 +1,80 @@
 "use client";
 
-import React, { createContext, useContext } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { AuthContext } from "./AuthContext";
 
-// Create context with default values
-const AuthContext = createContext({
-  user: null,
-  isLoading: true,
-  login: () => {},
-  logout: () => {},
-  isAuthenticated: false,
-});
+export default function AuthProvider({ children, initialUser = null }) {
+  const [user, setUser] = useState(initialUser);
 
-// Custom hook to consume context
-export const useAuth = () => useContext(AuthContext);
-
-// Provider component
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = React.useState(null);
-  const [isLoading, setIsLoading] = React.useState(true);
-  const [isAuthenticated, setIsAuthenticated] = React.useState(false);
-
-  // Check auth status on mount
-  React.useEffect(() => {
-    // Check for existing session cookie
-    const checkAuth = async () => {
-      try {
-        // Check if admin session cookie exists
-        const cookieValue = document.cookie
-          .split("; ")
-          .find((row) => row.startsWith("__panelpr_admin_session="));
-
-        if (cookieValue) {
-          // Verify the session cookie with the API
-          const response = await fetch("/api/admin/session", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            credentials: "same-origin",
-          });
-
-          if (response.ok) {
-            const data = await response.json();
-            setUser(data.user);
-            setIsAuthenticated(true);
-          }
-        }
-      } catch (error) {
-        console.error("Auth check failed:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    checkAuth();
-  }, []);
-
-  const login = async (credentials) => {
+  const login = useCallback(async (idToken) => {
     try {
       const response = await fetch("/api/admin/session", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify(credentials),
+        body: JSON.stringify({ idToken }),
       });
+      const payload = await response.json();
 
-      if (response.ok) {
-        const data = await response.json();
-        setUser(data.user);
-        setIsAuthenticated(true);
-        return { success: true };
-      } else {
-        const error = await response.json();
-        return { success: false, error: error.error || "Login failed" };
+      if (!response.ok) {
+        const roleRequired = payload.code === "ROLE_REQUIRED";
+        return {
+          success: false,
+          status: response.status,
+          code: payload.code,
+          error: roleRequired
+            ? "Your account needs dashboard access before you can continue."
+            : response.status === 401
+              ? "Your Google sign-in expired. Please try again."
+              : "We couldn't complete sign-in. Please try again later.",
+        };
       }
-    } catch (error) {
-      return { success: false, error: error.message || "Network error" };
-    }
-  };
 
-  const logout = async () => {
+      setUser(payload.user);
+      return { success: true, user: payload.user };
+    } catch {
+      return {
+        success: false,
+        status: 0,
+        error: "We couldn't reach the sign-in service. Please try again.",
+      };
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
     try {
-      await fetch("/api/admin/session", {
+      const response = await fetch("/api/admin/session", {
         method: "DELETE",
         credentials: "same-origin",
       });
+      if (!response.ok) {
+        return {
+          success: false,
+          error: "We couldn't sign you out. Please try again.",
+        };
+      }
+
       setUser(null);
-      setIsAuthenticated(false);
       return { success: true };
-    } catch (error) {
-      return { success: false, error: error.message || "Logout failed" };
+    } catch {
+      return {
+        success: false,
+        error: "We couldn't reach the sign-out service. Please try again.",
+      };
     }
-  };
+  }, []);
 
-  return (
-    <AuthContext.Provider
-      value={{ user, isLoading, isAuthenticated, login, logout }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({
+      user,
+      setUser,
+      isLoading: false,
+      isAuthenticated: Boolean(user),
+      login,
+      logout,
+    }),
+    [user, login, logout],
   );
-};
 
-export default AuthProvider;
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}

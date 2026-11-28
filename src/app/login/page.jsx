@@ -1,10 +1,10 @@
-import GoogleRegistration from "./GoogleRegistration";
+import { redirect } from "next/navigation";
 
 export const metadata = {
-  title: "Sign in | Panel PR",
+  title: "Admin Dashboard | Panel PR",
   robots: { index: false, follow: false },
 };
 
 export default function LoginPage() {
-  return <GoogleRegistration />;
+  redirect("/admin");
 }

@@ -1,10 +1,11 @@
 import "server-only";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import {
-  bindAdminIdentity,
-  isActiveAdminIdentity,
-} from "@/lib/admin/mongodb";
+import { bindAdminIdentity } from "@/lib/admin/mongodb";
+import { getUserByFirebaseUid } from "@/lib/users/mongodb";
+import { isGoogleIdentity } from "@/lib/firebase/identity";
+
+export { isGoogleIdentity };
 
 export const ADMIN_SESSION_COOKIE = "__panelpr_admin_session";
 export const ADMIN_SESSION_DURATION_MS = 5 * 24 * 60 * 60 * 1000;
@@ -95,14 +96,6 @@ export function getFirebaseAdminAuth() {
   return getAuth(app);
 }
 
-export function isGoogleIdentity(identity) {
-  return (
-    typeof identity.email === "string" &&
-    identity.email_verified === true &&
-    identity.firebase?.sign_in_provider === "google.com"
-  );
-}
-
 export async function bindAuthorizedAdmin(identity) {
   if (!isGoogleIdentity(identity)) return false;
   return bindAdminIdentity(identity);
@@ -110,7 +103,11 @@ export async function bindAuthorizedAdmin(identity) {
 
 export async function isAuthorizedAdmin(identity) {
   if (!isGoogleIdentity(identity)) return false;
-  return isActiveAdminIdentity(identity);
+  const user = await getUserByFirebaseUid(identity.uid);
+  return Boolean(
+    user?.email?.toLowerCase() === identity.email.toLowerCase() &&
+      (user.role === "admin" || user.role === "editor"),
+  );
 }
 
 export function isInvalidFirebaseCredentialError(error) {
@@ -137,11 +134,20 @@ export async function verifyAdminSessionCookie(sessionCookie) {
     throw error;
   }
 
-  if (!(await isAuthorizedAdmin(identity))) return null;
+  const user = await getUserByFirebaseUid(identity.uid);
+  if (
+    !isGoogleIdentity(identity) ||
+    user?.email?.toLowerCase() !== identity.email.toLowerCase() ||
+    (user.role !== "admin" && user.role !== "editor")
+  ) {
+    return null;
+  }
 
   return {
     uid: identity.uid,
-    email: identity.email,
-    name: identity.name ?? identity.email,
+    email: user.email,
+    name: user.name,
+    photoUrl: user.photoUrl,
+    role: user.role,
   };
 }

@@ -29,9 +29,9 @@ export async function GET() {
 
   try {
     const admin = await getRequestAdmin();
-    if (!admin) {
+    if (!admin || admin.role !== "admin") {
       recordSettingsMetric("reads", "denied", startedAt);
-      return jsonResponse({ error: "Admin authentication is required." }, 401);
+      return jsonResponse({ error: "Administrator access is required." }, admin ? 403 : 401);
     }
 
     const settings = await getStoredSiteSettings();
@@ -57,9 +57,9 @@ export async function PUT(request) {
 
   try {
     const admin = await getRequestAdmin();
-    if (!admin) {
+    if (!admin || admin.role !== "admin") {
       recordSettingsMetric("writes", "denied", startedAt);
-      return jsonResponse({ error: "Admin authentication is required." }, 401);
+      return jsonResponse({ error: "Administrator access is required." }, admin ? 403 : 401);
     }
 
     const bodyText = await request.text();

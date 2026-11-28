@@ -6,9 +6,14 @@ import {
   bindAuthorizedAdmin,
   getAdminAuthConfigurationIssue,
   getFirebaseAdminAuth,
+  isGoogleIdentity,
   isInvalidFirebaseCredentialError,
 } from "@/lib/firebase/admin";
-import { isSameOriginRequest } from "@/lib/admin/request";
+import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
+import {
+  getUserByFirebaseUid,
+  registerGoogleUser,
+} from "@/lib/users/mongodb";
 
 const sessionDurationSeconds = ADMIN_SESSION_DURATION_MS / 1000;
 
@@ -86,30 +91,66 @@ export async function POST(request) {
 
   const authTime = identity.auth_time;
   const ageInSeconds = Math.floor(Date.now() / 1000) - authTime;
-  if (!Number.isFinite(authTime) || ageInSeconds < 0 || ageInSeconds > 5 * 60) {
+  if (
+    !isGoogleIdentity(identity) ||
+    !Number.isFinite(authTime) ||
+    ageInSeconds < 0 ||
+    ageInSeconds > 5 * 60
+  ) {
     recordSessionOutcome("denied", startedAt);
     return jsonResponse(
-      { error: "Please complete Google sign-in again to continue." },
+      { error: "Please sign in with a verified Google account and try again." },
       401,
     );
   }
 
-  let isAdmin;
+  let user;
+  const profileStartedAt = performance.now();
   try {
-    isAdmin = await bindAuthorizedAdmin(identity);
+    const existingUser = await getUserByFirebaseUid(identity.uid);
+    const shouldCheckLegacyAdmin =
+      !existingUser ||
+      (!existingUser.roleAssignedAt && existingUser.role === "user");
+    const legacyAdmin =
+      shouldCheckLegacyAdmin && (await bindAuthorizedAdmin(identity));
+
+    user = await registerGoogleUser(identity, { legacyAdmin });
   } catch {
     recordSessionOutcome("error", startedAt);
-    console.error("MongoDB administrator authorization failed.");
+    metric("users.google_profiles_upserted", 1, {
+      outcome: "error",
+      provider: "google",
+    });
+    metric(
+      "users.google_profile_upsert_duration_ms",
+      performance.now() - profileStartedAt,
+      { outcome: "error", provider: "google" },
+    );
+    console.error("Google user profile could not be saved or authorized.");
     return jsonResponse(
-      { error: "Admin access could not be checked. Please try again later." },
+      { error: "Your account could not be saved. Please try again later." },
       503,
     );
   }
 
-  if (!isAdmin) {
+  metric("users.google_profiles_upserted", 1, {
+    outcome: "success",
+    provider: "google",
+  });
+  metric(
+    "users.google_profile_upsert_duration_ms",
+    performance.now() - profileStartedAt,
+    { outcome: "success", provider: "google" },
+  );
+
+  if (user.role !== "admin" && user.role !== "editor") {
     recordSessionOutcome("denied", startedAt);
     return jsonResponse(
-      { error: "This Google account is not an active dashboard administrator." },
+      {
+        error:
+          "Your account is registered, but dashboard access has not been granted yet.",
+        code: "ROLE_REQUIRED",
+      },
       403,
     );
   }
@@ -129,7 +170,7 @@ export async function POST(request) {
     );
   }
 
-  const response = jsonResponse({ ok: true });
+  const response = jsonResponse({ ok: true, user });
   response.cookies.set(ADMIN_SESSION_COOKIE, sessionCookie, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -140,6 +181,25 @@ export async function POST(request) {
 
   recordSessionOutcome("success", startedAt);
   return response;
+}
+
+export async function GET() {
+  try {
+    const user = await getRequestAdmin();
+    if (!user) {
+      return jsonResponse(
+        { error: "Please sign in to access the dashboard." },
+        401,
+      );
+    }
+    return jsonResponse({ user });
+  } catch {
+    console.error("Admin session could not be loaded.");
+    return jsonResponse(
+      { error: "Your dashboard session could not be checked." },
+      503,
+    );
+  }
 }
 
 export async function DELETE(request) {
