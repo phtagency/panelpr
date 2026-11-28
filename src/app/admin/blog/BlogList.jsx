@@ -112,7 +112,7 @@ export default function BlogList({ initialPosts, counts, role }) {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search title, slug or excerpt…"
             aria-label="Search posts"
-            className="h-10 w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/70"
+            className="search-input h-10 w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/70"
           />
         </div>
 

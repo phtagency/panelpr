@@ -66,7 +66,7 @@ Open [http://localhost:3000](http://localhost:3000). The admin dashboard is at `
 
 1. Create a Firebase project and enable **Authentication** → **Sign-in method** → **Google** (only provider).
 2. Set **one account per email** in Firebase Authentication settings.
-3. Add `localhost` and your production domain to **Authorized domains**.
+3. Add **every hostname** you sign in from to **Authorized domains**: `localhost`, your production domain (including the `www` variant if you use it), the `*.vercel.app` production alias, and each preview hostname used for testing. `localhost` is always authorized, so a missing production host only shows up after deployment.
 4. Generate a **Service Account** key (Project settings → Service accounts → Generate new private key) and paste the minified JSON into `FIREBASE_SERVICE_ACCOUNT_JSON`.
 
 ### Provision the first administrator
@@ -142,8 +142,10 @@ npm run test
 ```
 
 Vitest runs `src/**/*.test.js`. Current coverage:
-- `validateBlogPost` — title/excerpt/content limits, status validation, slug generation, HTML sanitization
+- `validateBlogPost` — title/excerpt/content limits, status validation, slug generation, HTML sanitization and block normalisation (`div` → `p`, `h1` → `h2`, styled spans → `strong`/`em`/`u`)
 - `validateSiteSettings` — required fields, length limits, logo URL validation, partial payloads
+- `isSameOriginRequest` — direct hosts, Vercel/proxy headers, custom domains and cross-site rejection
+- `describeSignInError` — Firebase sign-in failure codes (`auth/unauthorized-domain`, blocked pop-ups, API-key referrer restrictions, missing public config)
 
 ## Security notes
 
@@ -159,6 +161,29 @@ Connect the repository to [Vercel](https://vercel.com). Add all environment vari
 ```bash
 vercel --prod
 ```
+
+### Sign-in fails on Vercel but works on localhost
+
+Google sign-in needs three things that only exist in the deployed environment. Check them in this order — the sign-in screen now prints the exact `auth/*` error code under the message:
+
+1. **Firebase authorized domains** — Firebase Console → Authentication → Settings → Authorized domains must contain **every hostname you open `/admin` on**: the production domain, `panelpr.vercel.app`, and each preview host (`<project>-<hash>-<scope>.vercel.app`). Wildcards are not supported, so either sign in on the production alias or add the preview host. Missing hosts fail with `auth/unauthorized-domain` (`localhost` is always authorized, which is why local sign-in works).
+2. **Public env vars exist at build time** — `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID` are inlined into the client bundle during the build. Adding or changing them in Vercel requires a **new deployment** (redeploy, don't just restart). Missing values surface as “The Firebase web configuration (NEXT_PUBLIC_FIREBASE_*) is missing from this deployment.”
+3. **API key restrictions** — if the key in Google Cloud Console has HTTP-referrer restrictions, the production domain must be listed; otherwise sign-in fails with `auth/requests-from-referer-…-are-blocked`.
+
+Server-side sign-in (`POST /api/admin/session`) also needs `FIREBASE_SERVICE_ACCOUNT_JSON` (the same Firebase project as the web app), `MONGODB_URI` and the database name. MongoDB Atlas must allow Vercel's IPs (Atlas → Network Access → `0.0.0.0/0` or the Vercel integration); otherwise sign-in fails with “Your account could not be saved.”
+
+Verify a deployment from the outside:
+
+```bash
+# 401 = server env + Firebase Admin are healthy (you are simply not signed in)
+curl -i https://<your-deployment>/api/admin/session
+
+# 400 = Origin check passed (body validation is the next step); 403 = host/origin mismatch
+curl -i -X POST https://<your-deployment>/api/admin/session \
+  -H "Origin: https://<your-deployment>" -H "Content-Type: application/json" -d '{}'
+```
+
+Finally, make sure the custom domain actually points at Vercel (DNS `A`/`CNAME`, or the Vercel project's Domains tab shows “Valid Configuration”). A domain still served by another host — for example Hostinger answers with `server: hcdn` — returns that host's response, so `/admin` never reaches this app.
 
 ## Project structure
 

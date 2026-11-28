@@ -7,26 +7,53 @@ import {
   verifyAdminSessionCookieFast,
 } from "@/lib/firebase/admin";
 
+function firstHeaderValue(value) {
+  if (!value) return null;
+  const first = value.split(",")[0]?.trim();
+  return first || null;
+}
+
+/**
+ * CSRF guard for mutating admin routes: the browser `Origin` must match the
+ * host this request actually arrived on.
+ *
+ * Behind a proxy (Vercel, a CDN, or a custom domain reverse-proxied to Vercel)
+ * the `Host` header and `request.url` can disagree, and `x-forwarded-host` may
+ * be rewritten or missing. Compare against every trusted host signal instead of
+ * a single one, but never against the `Origin` itself — that would accept any
+ * site. The cookie is also `SameSite=Lax`, so this is defence in depth.
+ */
 export function isSameOriginRequest(request) {
   const origin = request.headers.get("origin");
-  const requestUrl = new URL(request.url);
-  const requestHost =
-    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  const forwardedProtocol = request.headers
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    .trim();
+  if (!origin) return false;
 
-  if (!origin || !requestHost) return false;
-
+  let originUrl;
   try {
-    const expectedOrigin = new URL(
-      `${forwardedProtocol ?? requestUrl.protocol.slice(0, -1)}://${requestHost}`,
-    ).origin;
-    return new URL(origin).origin === expectedOrigin;
+    originUrl = new URL(origin);
   } catch {
     return false;
   }
+
+  if (originUrl.protocol !== "https:" && originUrl.protocol !== "http:") {
+    return false;
+  }
+
+  let requestUrl;
+  try {
+    requestUrl = new URL(request.url);
+  } catch {
+    return false;
+  }
+
+  const trustedHosts = [
+    firstHeaderValue(request.headers.get("x-forwarded-host")),
+    firstHeaderValue(request.headers.get("host")),
+    requestUrl.host,
+  ]
+    .filter(Boolean)
+    .map((host) => host.toLowerCase());
+
+  return trustedHosts.includes(originUrl.host.toLowerCase());
 }
 
 /**

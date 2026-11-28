@@ -182,7 +182,7 @@ export default function MediaLibrary({ initialAssets, configured, issue }) {
           placeholder="Search images…"
           aria-label="Search images"
           disabled={!configured}
-          className="h-10 w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/70 disabled:opacity-50"
+          className="search-input h-10 w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/70 disabled:opacity-50"
         />
       </div>
 

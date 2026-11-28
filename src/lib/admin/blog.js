@@ -40,7 +40,31 @@ function sanitizeBlogHtml(content) {
     allowedSchemes: ["http", "https", "mailto"],
     allowedSchemesByTag: { img: ["https"] },
     allowProtocolRelative: false,
+    // Block-level normalisation. contentEditable inserts <div> for paragraphs in
+    // Chromium, and pasted documents often arrive with <h1>/<h5>/<h6> and styled
+    // <span>s. Renaming them here keeps the article structure instead of
+    // silently dropping those tags (and with them every paragraph and heading).
     transformTags: {
+      div: "p",
+      h1: "h2",
+      h5: "h3",
+      h6: "h3",
+      b: "strong",
+      i: "em",
+      span: (tagName, attribs) => {
+        const style = String(attribs.style ?? "").toLowerCase();
+        if (/font-weight\s*:\s*(bold|[6-9]00)/.test(style)) {
+          return { tagName: "strong", attribs: {} };
+        }
+        if (/font-style\s*:\s*italic/.test(style)) {
+          return { tagName: "em", attribs: {} };
+        }
+        if (/text-decoration[^;]*underline/.test(style)) {
+          return { tagName: "u", attribs: {} };
+        }
+        // <span> is not in the allow-list, so this unwraps it and keeps the text.
+        return { tagName, attribs: {} };
+      },
       img: (tagName, attribs) => ({
         tagName,
         attribs: {

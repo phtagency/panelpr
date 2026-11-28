@@ -8,6 +8,7 @@ import { FileText, PanelsTopLeft, ShieldCheck } from "lucide-react";
 import Alert from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
 import { useAuth } from "@/context/AuthContext";
+import { describeSignInError } from "@/lib/firebase/sign-in-errors";
 
 function GoogleMark() {
   return (
@@ -43,10 +44,12 @@ export default function AdminSignIn({ configurationIssue = false }) {
   const { login } = useAuth();
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const [roleRequired, setRoleRequired] = useState(false);
 
   async function signInWithGoogle() {
     setErrorMessage("");
+    setErrorCode("");
     setRoleRequired(false);
     setIsSigningIn(true);
 
@@ -84,10 +87,11 @@ export default function AdminSignIn({ configurationIssue = false }) {
       }
 
       router.refresh();
-    } catch {
-      setErrorMessage(
-        "We couldn't complete sign-in. Please try again or contact the site administrator.",
-      );
+    } catch (error) {
+      console.error("Google sign-in failed", error);
+      const { message, code } = describeSignInError(error);
+      setErrorMessage(message);
+      setErrorCode(code);
     } finally {
       setIsSigningIn(false);
     }
@@ -183,6 +187,11 @@ export default function AdminSignIn({ configurationIssue = false }) {
           {errorMessage ? (
             <div className="mt-5">
               <Alert tone="danger">{errorMessage}</Alert>
+              {errorCode ? (
+                <p className="mt-2 break-all text-[11px] text-muted">
+                  Error code: {errorCode}
+                </p>
+              ) : null}
             </div>
           ) : null}
 

@@ -217,6 +217,21 @@ a {
   outline: none;
 }
 
+/* Search inputs are merged into a bordered wrapper (icon + gray border).
+   Strip the inner focus treatment so no ring paints inside the wrapper.
+   Unlayered and more specific than the global `:focus-visible` rule above,
+   so no `!important` is needed to win over it or over Tailwind utilities. */
+:is(.search-input, input[type="search"]):focus,
+:is(.search-input, input[type="search"]):focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border: 0;
+  box-shadow: none;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-inset-ring-shadow: 0 0 #0000;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -196,7 +196,7 @@ export default function MediaPickerDialog({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search by name or alt text…"
                 aria-label="Search the media library"
-                className="h-10 w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/70"
+                className="search-input h-10 w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/70"
               />
             </div>
 

@@ -448,7 +448,7 @@ function AdminShellInner({ user, children }) {
             }}
             placeholder="Search panels…"
             aria-label="Search dashboard"
-            className="h-11 w-full bg-transparent text-sm text-ink outline-none"
+            className="search-input h-11 w-full bg-transparent text-sm text-ink outline-none"
           />
         </div>
 

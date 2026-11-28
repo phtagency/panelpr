@@ -61,7 +61,7 @@ export default function LucideIconPicker({ value, onChange }) {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search icons"
               aria-label="Search icons"
-              className="h-10 w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/70"
+              className="search-input h-10 w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted/70"
             />
           </label>
 
