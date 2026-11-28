@@ -1,6 +1,5 @@
 import "server-only";
-import { cert, getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
+import { cert, initializeApp } from "firebase-admin/app";
 import { bindAdminIdentity } from "@/lib/admin/mongodb";
 import { getUserByFirebaseUid } from "@/lib/users/mongodb";
 import { isGoogleIdentity } from "@/lib/firebase/identity";
@@ -9,6 +8,26 @@ export { isGoogleIdentity };
 
 export const ADMIN_SESSION_COOKIE = "__panelpr_admin_session";
 export const ADMIN_SESSION_DURATION_MS = 5 * 24 * 60 * 60 * 1000;
+
+// Lazy-load firebase-admin/auth to avoid ESM/CJS compatibility issues
+let authFn;
+let firebaseApp;
+
+async function loadFirebaseAuth() {
+  if (!authFn) {
+    const { getAuth: getAuthFn } = await import("firebase-admin/auth");
+    authFn = getAuthFn;
+  }
+  return authFn;
+}
+
+export async function getFirebaseAdminAuth() {
+  const getAuthFn = await loadFirebaseAuth();
+  if (!firebaseApp) {
+    firebaseApp = initializeApp({ credential: cert(getServiceAccount()) });
+  }
+  return getAuthFn(firebaseApp);
+}
 
 const invalidCredentialCodes = new Set([
   "auth/argument-error",
@@ -86,16 +105,6 @@ export function getAdminAuthConfigurationIssue() {
   return null;
 }
 
-export function getFirebaseAdminAuth() {
-  const existingApps = getApps();
-  const app =
-    existingApps.length > 0
-      ? existingApps[0]
-      : initializeApp({ credential: cert(getServiceAccount()) });
-
-  return getAuth(app);
-}
-
 export async function bindAuthorizedAdmin(identity) {
   if (!isGoogleIdentity(identity)) return false;
   return bindAdminIdentity(identity);
@@ -125,10 +134,8 @@ export async function verifyAdminSessionCookie(sessionCookie) {
 
   let identity;
   try {
-    identity = await getFirebaseAdminAuth().verifySessionCookie(
-      sessionCookie,
-      true,
-    );
+    const auth = await getFirebaseAdminAuth();
+    identity = await auth.verifySessionCookie(sessionCookie, true);
   } catch (error) {
     if (isInvalidFirebaseCredentialError(error)) return null;
     throw error;
