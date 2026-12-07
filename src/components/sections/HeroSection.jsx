@@ -87,9 +87,9 @@ export default function HeroSection({ content }) {
       <div className="mx-auto max-w-[1200px] px-6">
         <div className="grid grid-cols-[1.1fr_0.9fr] items-center gap-16 max-[860px]:grid-cols-1 max-[860px]:gap-12">
           <div>
-            <h1 className="max-w-[12em] font-display text-[clamp(2.75rem,6vw,4.75rem)] leading-none font-extrabold tracking-[-0.035em]">
+            <h1 className="max-w-[12em] text-balance break-words font-display text-[clamp(2.75rem,6vw,4.75rem)] leading-[1.05] font-extrabold tracking-[-0.035em]">
               <span className="block">{content.heading}</span>
-              <span className="block bg-gradient-to-r from-brand via-brand-light to-[#c084fc] bg-clip-text text-transparent">
+              <span className="text-gradient block bg-gradient-to-r from-brand via-brand-light to-[#c084fc]">
                 {content.highlight}
               </span>
             </h1>

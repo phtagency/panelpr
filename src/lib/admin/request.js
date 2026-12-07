@@ -6,7 +6,6 @@ import {
   verifyAdminSessionCookie,
   verifyAdminSessionCookieFast,
 } from "@/lib/firebase/admin";
-
 function firstHeaderValue(value) {
   if (!value) return null;
   const first = value.split(",")[0]?.trim();
@@ -70,4 +69,15 @@ export const getRequestAdmin = cache(async () => {
   return verifyAdminSessionCookieFast(
     cookieStore.get(ADMIN_SESSION_COOKIE)?.value,
   );
+});
+
+/**
+ * Strict variant for mutating routes: always re-verifies the Firebase session
+ * cookie with `checkRevoked = true` and re-reads the MongoDB user document, so
+ * a revoked session or a demoted role cannot write. Still cached per request,
+ * so a route can call it from several places at the cost of one round-trip.
+ */
+export const getRequestAdminVerified = cache(async () => {
+  const cookieStore = await cookies();
+  return verifyAdminSessionCookie(cookieStore.get(ADMIN_SESSION_COOKIE)?.value);
 });

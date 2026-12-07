@@ -1,13 +1,17 @@
+import { getSiteUrl } from "@/lib/site-url";
+
 export default function robots() {
+  const siteUrl = getSiteUrl();
+
   return {
     rules: [
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/admin/", "/api/"],
+        disallow: ["/admin", "/admin/", "/api/", "/login"],
       },
     ],
-    sitemap: "https://panelpr.com/sitemap.xml",
-    host: "https://panelpr.com",
+    sitemap: `${siteUrl}/sitemap.xml`,
+    host: siteUrl,
   };
 }

@@ -33,6 +33,10 @@
     "next-env.d.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
+    "src/**/*.js",
+    "src/**/*.jsx",
+    "scripts/**/*.mjs",
+    "tests/**/*.js",
     "**/*.mts",
     "**/*.ts",
     "**/*.tsx"

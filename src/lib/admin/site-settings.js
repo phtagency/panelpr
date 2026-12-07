@@ -115,8 +115,18 @@ export async function getStoredSiteSettings() {
 }
 
 export const getPublicSiteSettings = cache(async () => {
-  if (!hasMongoConfiguration()) return DEFAULT_SITE_SETTINGS;
+  return (await getSiteSettingsWithMeta()).settings;
+});
+
+/**
+ * Settings plus the last-saved metadata. Cached per request, so the layout,
+ * header, footer, homepage and JSON-LD all share a single MongoDB read.
+ */
+export const getSiteSettingsWithMeta = cache(async () => {
+  if (!hasMongoConfiguration()) {
+    return { settings: DEFAULT_SITE_SETTINGS, updatedAt: null, updatedBy: null };
+  }
 
   await io();
-  return getStoredSiteSettings();
+  return getStoredSiteSettingsWithMeta();
 });

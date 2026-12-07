@@ -1,16 +1,17 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import ArticleBody from "@/components/ArticleBody";
+import CloudinaryImage from "@/components/CloudinaryImage";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { buildDeliveryUrl } from "@/lib/cloudinary/shared";
+import Skeleton from "@/components/ui/Skeleton";
 import { getPublishedBlogPost } from "@/lib/admin/blog";
+import { getPublicSiteSettings } from "@/lib/admin/site-settings";
 import { initialsFor } from "@/lib/format";
+import { getSiteUrl } from "@/lib/site-url";
 
-const siteUrl = "https://panelpr.com";
 const wordsPerMinute = 200;
 
 async function getPostFromParams(params) {
@@ -69,28 +70,46 @@ function estimateReadingMinutes(html) {
   return Math.max(1, Math.round(text.split(" ").length / wordsPerMinute));
 }
 
-function articleStructuredData(post) {
+function articleStructuredData(post, siteName) {
+  const siteUrl = getSiteUrl();
+  const postUrl = `${siteUrl}/blog/${post.slug}`;
+
   return {
     "@context": "https://schema.org",
-    "@type": "BlogPosting",
-    headline: post.title,
-    description: post.excerpt,
-    url: `${siteUrl}/blog/${post.slug}`,
-    mainEntityOfPage: {
-      "@type": "WebPage",
-      "@id": `${siteUrl}/blog/${post.slug}`,
-    },
-    datePublished: post.publishedAt,
-    dateModified: post.updatedAt ?? post.publishedAt,
-    author: { "@type": "Person", name: post.author },
-    publisher: { "@type": "Organization", name: "Panel PR", url: siteUrl },
-    image: post.imageUrl
-      ? [post.imageUrl]
-      : [`${siteUrl}/opengraph-image`],
+    "@graph": [
+      {
+        "@type": "BlogPosting",
+        "@id": `${postUrl}/#article`,
+        headline: post.title,
+        description: post.excerpt,
+        url: postUrl,
+        mainEntityOfPage: { "@type": "WebPage", "@id": postUrl },
+        datePublished: post.publishedAt,
+        dateModified: post.updatedAt ?? post.publishedAt,
+        author: { "@type": "Person", name: post.author },
+        publisher: { "@type": "Organization", name: siteName, url: `${siteUrl}/` },
+        image: post.imageUrl ? [post.imageUrl] : [`${siteUrl}/opengraph-image`],
+        wordCount: String(post.content ?? "")
+          .replace(/<[^>]*>/g, " ")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean).length,
+        inLanguage: "en",
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${postUrl}/#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${siteUrl}/` },
+          { "@type": "ListItem", position: 2, name: "Blog", item: `${siteUrl}/blog` },
+          { "@type": "ListItem", position: 3, name: post.title, item: postUrl },
+        ],
+      },
+    ],
   };
 }
 
-function BlogPostContent({ post }) {
+function BlogPostContent({ post, siteName }) {
   const readingMinutes = estimateReadingMinutes(post.content);
 
   return (
@@ -128,7 +147,7 @@ function BlogPostContent({ post }) {
           </span>
           <span className="text-muted">{readingMinutes} min read</span>
         </div>
-        <h1 className="mt-4 font-display text-3xl font-bold leading-tight tracking-tight sm:text-[2.6rem]">
+        <h1 className="mt-4 text-balance break-words font-display text-3xl font-bold leading-[1.15] tracking-tight sm:text-[2.6rem]">
           {post.title}
         </h1>
         <p className="mt-5 text-lg leading-relaxed text-ink-secondary">
@@ -155,12 +174,14 @@ function BlogPostContent({ post }) {
       {post.imageUrl ? (
         <figure className="mt-9">
           <div className="overflow-hidden rounded-2xl border border-line bg-surface-alt">
-            <Image
-              src={buildDeliveryUrl(post.imageUrl, { width: 1200, height: 675 })}
+            <CloudinaryImage
+              src={post.imageUrl}
               alt={post.imageAlt || post.title}
               width={1200}
               height={675}
-              unoptimized
+              aspect={16 / 9}
+              widths={[640, 960, 1200, 1600]}
+              sizes="(min-width: 800px) 760px, 100vw"
               priority
               className="h-auto w-full object-cover"
             />
@@ -206,7 +227,7 @@ function BlogPostContent({ post }) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(articleStructuredData(post)).replace(
+          __html: JSON.stringify(articleStructuredData(post, siteName)).replace(
             /</g,
             "\\u003c",
           ),
@@ -217,17 +238,37 @@ function BlogPostContent({ post }) {
 }
 
 async function BlogPostData({ params }) {
-  const post = await getPostFromParams(params);
+  const [post, settings] = await Promise.all([
+    getPostFromParams(params),
+    getPublicSiteSettings(),
+  ]);
   if (!post) notFound();
   if (post.redirectTo) permanentRedirect(`/blog/${post.redirectTo}`);
 
-  return <BlogPostContent post={post} />;
+  return <BlogPostContent post={post} siteName={settings.siteName} />;
 }
 
 function BlogPostLoading() {
   return (
-    <div className="mx-auto max-w-[800px] px-6 py-24 text-sm text-muted">
-      Loading article…
+    <div className="mx-auto max-w-[760px] px-6 py-14 sm:py-16" aria-busy="true">
+      <span className="sr-only" role="status" aria-live="polite">
+        Loading article
+      </span>
+      <Skeleton className="h-3 w-40" />
+      <Skeleton className="mt-8 h-3 w-32" />
+      <Skeleton className="mt-4 h-10 w-full" />
+      <Skeleton className="mt-3 h-10 w-3/4" />
+      <Skeleton className="mt-5 h-5 w-2/3" />
+      <Skeleton className="mt-7 h-16 w-full rounded-2xl" />
+      <Skeleton className="mt-9 aspect-[16/9] w-full rounded-2xl" />
+      <div className="mt-9 space-y-3">
+        {[0, 1, 2, 3, 4, 5, 6].map((item) => (
+          <Skeleton
+            key={item}
+            className={`h-4 w-full ${item % 3 === 2 ? "max-w-[78%]" : ""}`}
+          />
+        ))}
+      </div>
     </div>
   );
 }

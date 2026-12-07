@@ -189,6 +189,8 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 5rem;
+  /* Keeps the last field clear of the sticky save bar / mobile keyboard. */
+  scroll-padding-bottom: 6.5rem;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -230,6 +232,23 @@ a {
   --tw-ring-shadow: 0 0 #0000;
   --tw-ring-offset-shadow: 0 0 #0000;
   --tw-inset-ring-shadow: 0 0 #0000;
+}
+
+/* ---------------------------------------------------------------------------
+   Display typography
+   ---------------------------------------------------------------------------
+   `background-clip: text` only paints inside the element's background box, which
+   for a tight line-height (or an inline box) is shorter than the font's
+   ascender-to-descender extent. Descenders then render with no background and
+   the glyph looks cut off. Padding grows the paint box; the matching negative
+   margin cancels the added height so the layout is untouched. Works for both
+   block (hero) and inline (admin preview) usage. */
+.text-gradient {
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  padding-block: 0.18em;
+  margin-block: -0.18em;
 }
 
 @media (prefers-reduced-motion: reduce) {

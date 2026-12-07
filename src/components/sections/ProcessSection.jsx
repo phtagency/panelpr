@@ -17,7 +17,7 @@ export default function ProcessSection({ content }) {
                 index === 0 ? "border-brand" : "border-line"
               }`}
             >
-              <span className="mb-3 block font-display text-[40px] leading-none font-extrabold tracking-[-0.03em] text-brand">
+              <span className="mb-3 block font-display text-[40px] leading-[1.1] font-extrabold tracking-[-0.03em] tabular-nums text-brand">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <h3 className="mb-2 font-display text-xl font-bold">{title}</h3>

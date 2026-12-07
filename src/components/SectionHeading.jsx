@@ -1,7 +1,7 @@
 export default function SectionHeading({
   label,
-  title,
-  description,
+  title = null,
+  description = null,
   centered = false,
   className = "",
   descriptionClassName = "",
@@ -19,7 +19,7 @@ export default function SectionHeading({
         {label}
       </p>
       {title ? (
-        <h2 className="mb-4 max-w-[16em] font-display text-[clamp(2rem,4.5vw,3.25rem)] leading-[1.1] font-extrabold tracking-[-0.025em]">
+        <h2 className="mb-4 max-w-[16em] text-balance break-words font-display text-[clamp(2rem,4.5vw,3.25rem)] leading-[1.12] font-extrabold tracking-[-0.025em]">
           {title}
         </h2>
       ) : null}

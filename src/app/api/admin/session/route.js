@@ -6,11 +6,17 @@ import {
   bindAuthorizedAdmin,
   getAdminAuthConfigurationIssue,
   getFirebaseAdminAuth,
+  invalidateCachedSession,
   isGoogleIdentity,
   isInvalidFirebaseCredentialError,
 } from "@/lib/firebase/admin";
 import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
-import { checkRateLimit, getRateLimitHeaders } from "@/lib/admin/rate-limit";
+import {
+  checkEmailRateLimit,
+  checkIpRateLimit,
+  getRateLimitHeaders,
+  normalizeClientIp,
+} from "@/lib/admin/rate-limit";
 import {
   getUserByFirebaseUid,
   registerGoogleUser,
@@ -45,10 +51,12 @@ export async function POST(request) {
     return jsonResponse({ error: "Request origin is not allowed." }, 403);
   }
 
-  // Per-IP rate limit check (before any expensive work).
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  const clientIp = forwardedFor ? forwardedFor.split(",")[0].trim() : "unknown";
-  const ipLimit = checkRateLimit(clientIp, "");
+  // Per-IP rate limit check (before any expensive work). This consumes only the
+  // IP bucket — the per-account bucket is checked once a verified email exists.
+  const clientIp = normalizeClientIp(
+    request.headers.get("x-forwarded-for") ?? request.headers.get("x-real-ip"),
+  );
+  const ipLimit = await checkIpRateLimit(clientIp);
   if (!ipLimit.allowed) {
     recordSessionOutcome("denied", startedAt);
     return jsonResponse(
@@ -85,7 +93,9 @@ export async function POST(request) {
 
   let identity;
   try {
-    identity = await getFirebaseAdminAuth().verifyIdToken(body.idToken, true);
+    // getFirebaseAdminAuth() is async — it must be awaited before use.
+    const auth = await getFirebaseAdminAuth();
+    identity = await auth.verifyIdToken(body.idToken, true);
   } catch (error) {
     if (isInvalidFirebaseCredentialError(error)) {
       recordSessionOutcome("denied", startedAt);
@@ -124,8 +134,10 @@ export async function POST(request) {
     );
   }
 
-  // Per-email rate limit check (after we have the verified email).
-  const emailLimit = checkRateLimit(clientIp, identity.email);
+  // Per-account rate limit check (after we have the verified email). This only
+  // touches the account's own bucket, so one abusive account cannot lock
+  // everybody else out.
+  const emailLimit = await checkEmailRateLimit(identity.email);
   if (!emailLimit.allowed) {
     recordSessionOutcome("denied", startedAt);
     return jsonResponse(
@@ -188,10 +200,10 @@ export async function POST(request) {
 
   let sessionCookie;
   try {
-    sessionCookie = await getFirebaseAdminAuth().createSessionCookie(
-      body.idToken,
-      { expiresIn: ADMIN_SESSION_DURATION_MS },
-    );
+    const auth = await getFirebaseAdminAuth();
+    sessionCookie = await auth.createSessionCookie(body.idToken, {
+      expiresIn: ADMIN_SESSION_DURATION_MS,
+    });
   } catch {
     recordSessionOutcome("error", startedAt);
     console.error("Firebase admin session cookie creation failed.");
@@ -237,6 +249,11 @@ export async function DELETE(request) {
   if (!isSameOriginRequest(request)) {
     return jsonResponse({ error: "Request origin is not allowed." }, 403);
   }
+
+  // Drop the in-memory authorization entry for this exact cookie so a signed-out
+  // browser cannot keep using it through the fast read path.
+  const cookies = request.cookies;
+  invalidateCachedSession(cookies.get(ADMIN_SESSION_COOKIE)?.value);
 
   const response = jsonResponse({ ok: true });
   response.cookies.set(ADMIN_SESSION_COOKIE, "", {

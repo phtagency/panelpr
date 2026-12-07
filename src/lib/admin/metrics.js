@@ -7,10 +7,8 @@ const accessRequestWindowMs = 14 * 24 * 60 * 60 * 1000;
 
 const emptyMetrics = {
   counts: { published: 0, draft: 0 },
-  users: 0,
-  pendingRequests: 0,
-  siteUpdatedAt: null,
-  siteUpdatedBy: null,
+  users: null,
+  pendingRequests: null,
   recentPosts: [],
   staleDraft: null,
 };
@@ -24,12 +22,13 @@ export async function getOverviewMetrics(role = "admin") {
 
   const db = await getMongoDb();
   const now = Date.now();
+  const isAdmin = role === "admin";
   const scope =
     role === "editor"
       ? { createdByRole: { $type: "string", $ne: "admin" } }
       : {};
 
-  const [statusGroups, users, pendingRequests, settingsDocument, recentPosts, staleDraft] =
+  const [statusGroups, users, pendingRequests, recentPosts, staleDraft] =
     await Promise.all([
       db
         .collection("blog_posts")
@@ -38,14 +37,15 @@ export async function getOverviewMetrics(role = "admin") {
           { $group: { _id: "$status", count: { $sum: 1 } } },
         ])
         .toArray(),
-      db.collection("users").countDocuments(),
-      db.collection("users").countDocuments({
-        role: "user",
-        lastLoginAt: { $gte: new Date(now - accessRequestWindowMs) },
-      }),
-      db
-        .collection("site_settings")
-        .findOne({ _id: "site" }, { projection: { updatedAt: 1, updatedBy: 1 } }),
+      // Account totals are administrator-only information; editors get null so
+      // nothing leaks into the editor dashboard.
+      isAdmin ? db.collection("users").countDocuments() : Promise.resolve(null),
+      isAdmin
+        ? db.collection("users").countDocuments({
+            role: "user",
+            lastLoginAt: { $gte: new Date(now - accessRequestWindowMs) },
+          })
+        : Promise.resolve(null),
       db
         .collection("blog_posts")
         .find(
@@ -76,8 +76,6 @@ export async function getOverviewMetrics(role = "admin") {
     counts,
     users,
     pendingRequests,
-    siteUpdatedAt: settingsDocument?.updatedAt?.toISOString?.() ?? null,
-    siteUpdatedBy: settingsDocument?.updatedBy ?? null,
     recentPosts: recentPosts.map((post) => ({
       id: post._id.toString(),
       title: post.title,

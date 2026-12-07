@@ -23,7 +23,7 @@ const tones = {
   },
 };
 
-export default function Alert({ tone = "info", title, children, action }) {
+export default function Alert({ tone = "info", title = null, children, action = null }) {
   const config = tones[tone] ?? tones.info;
   const Icon = config.Icon;
 

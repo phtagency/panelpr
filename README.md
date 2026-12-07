@@ -9,6 +9,7 @@ Marketing site and private admin dashboard for Panel PR — Google Knowledge Pan
 | `/` | Marketing homepage — 13 server-rendered sections |
 | `/blog` | Public blog index — published posts only |
 | `/blog/[slug]` | Article page — permanent redirects for renamed slugs |
+| `/check-knowledge-panel` | Free public tool — "Check your Google Knowledge Panel" (Google Knowledge Graph Search) |
 | `/google-knowledge-panel-service` | Service landing page |
 | `/shovon-ahmed` | Founder entity page |
 | `/admin` | Private dashboard — Overview, Blog, Site content, Users, Media |
@@ -57,10 +58,13 @@ Open [http://localhost:3000](http://localhost:3000). The admin dashboard is at `
 | `NEXT_PUBLIC_FIREBASE_APP_ID` | Yes | Firebase app ID |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Firebase Admin service-account JSON (single line, minified). **Keep secret — never commit.** |
 | `MONGODB_URI` | Yes | MongoDB connection string |
-| `MONGODB_DATABASE_NAME` | Yes | Database name |
+| `MONGODB_DATABASE_NAME` | Yes | Database name (`MONGODB_DB` is also accepted) |
+| `NEXT_PUBLIC_SITE_URL` | Recommended | Canonical origin used by metadata, JSON-LD, `robots.txt` and `sitemap.xml` (defaults to `https://panelpr.com`). Set it on previews so they never claim to be production. |
+| `GOOGLE_KG_API_KEY` | For the panel check | Server-only key for the **Knowledge Graph Search API**. Powers `/check-knowledge-panel`. Create one in Google Cloud Console and enable “Knowledge Graph Search API”. It is never sent to the browser. |
 | `CLOUDINARY_URL` | No | Media library (preferred: `cloudinary://key:secret@cloud`) |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | No | Cloudinary credentials (alternative to `CLOUDINARY_URL`) |
 | `CLOUDINARY_UPLOAD_FOLDER` | No | Folder inside Cloudinary (default `panelpr/blog`) |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | No | Share sign-in rate-limit counters across all server instances. The Vercel KV aliases `KV_REST_API_URL` / `KV_REST_API_TOKEN` are also read. Without them the limiter is per instance. |
 
 ### Firebase setup
 
@@ -87,7 +91,7 @@ This creates an active admin record in MongoDB if one does not already exist. Th
 | `npm run build` | Production build |
 | `npm run start` | Start production server |
 | `npm run lint` | ESLint (zero warnings expected) |
-| `npm run typecheck` | TypeScript check over JS (`tsc --noEmit`, `checkJs`) |
+| `npm run typecheck` | Type-check the whole app (`tsc --noEmit`, `checkJs`) over `src/**/*.js`, `src/**/*.jsx`, `scripts` and `tests` |
 | `npm run test` | Vitest test suite |
 | `npm run admin:bootstrap -- <email>` | Provision the first administrator |
 
@@ -118,10 +122,11 @@ badge. Saving validates and publishes the complete content document together.
 
 - Users sign in with Google via Firebase Auth. The ID token is exchanged for a **5-day, HTTP-only, SameSite=Lax session cookie** (`__panelpr_admin_session`).
 - Authorization is evaluated from MongoDB on every request: `users.role` must be `admin` or `editor`. Setting `users.role` to `user` revokes dashboard access immediately.
-- Session verification is cached per request (React `cache()`) and read paths use a 60-second in-memory revocation cache, so a single dashboard view makes at most one Firebase + MongoDB round-trip.
-- Write paths always re-verify with Firebase (`checkRevoked=true`) for the strongest guarantees.
-- **Rate limiting**: `POST /api/admin/session` is throttled — 5 attempts per IP per minute and 3 attempts per email per minute, returning `429` with `Retry-After`.
-- **Force revocation**: When an administrator changes a user's role, the user's `sessionVersion` is bumped and cached sessions are invalidated, so the change takes effect within one cache TTL (60s).
+- Read paths use a **two-tier in-memory cache**: the Firebase identity is reused for 10 minutes, while the MongoDB user document (role + `sessionVersion`) is re-read every **15 seconds**, so a dashboard view costs at most one database read instead of a Firebase + MongoDB round-trip.
+- **Write paths always re-verify with Firebase** (`checkRevoked=true`) through `getRequestAdminVerified()`, so a revoked session or a demoted role cannot publish, delete, change roles or upload media.
+- **Rate limiting**: `POST /api/admin/session` is throttled — 5 attempts per IP per minute and 3 attempts per account per minute, returning `429` with `Retry-After`. The per-account bucket only exists once a verified email is known, so one account can never lock other visitors out.
+- **Force revocation**: changing a role bumps the target user's `sessionVersion` and drops their cached sessions, so the change lands immediately on the instance that handled it and within 15 seconds everywhere else.
+- Sign-out clears that cookie's cached authorization and the cookie itself.
 
 ### Blog
 
@@ -130,10 +135,40 @@ badge. Saving validates and publishes the complete content document together.
 - Slugs are unique; changing a slug adds the old value to `slugHistory` and issues a permanent redirect.
 - Drafts are private to the admin API; only `status: "published"` posts appear on `/blog` and `/blog/[slug]`.
 - The editor supports headings, emphasis, links, quotes, lists, images (`<figure>` with alt text), and cover images. `⌘S` saves a draft; `⌘↵` publishes with a confirmation summary.
+- **Autosave**: 25 seconds after the last edit, an existing post is saved silently with its current status (it never unpublishes, and a brand-new post is never turned into a draft automatically). The save bar shows "Autosaved …".
+- **Editors can only change their own posts.** Opening an administrator's post shows an explanatory screen (and the API answers `403 POST_FORBIDDEN`) instead of a 404.
 
 ### Media library
 
 Requires Cloudinary credentials (`CLOUDINARY_URL` or separate key/secret). Images are uploaded signed from the browser directly to Cloudinary (never through the app server), catalogued in the `media_assets` MongoDB collection, and delivered with `q_auto,f_auto` on-the-fly resizing.
+
+## Knowledge Panel check (`/check-knowledge-panel`)
+
+A free public lead magnet, modelled on the open-source *MREID resolver*: a visitor
+types a name and sees whether Google already holds a **Knowledge Graph entity**
+for it — the data every Knowledge Panel is drawn from.
+
+| Feature | Detail |
+| --- | --- |
+| Search | `GET /api/knowledge-panel?q=<name>` → Google **Knowledge Graph Search API** (`entities:search`), normalised server-side |
+| Filters | Language (16 codes), schema.org entity type, “only with a Wikipedia article”, “only in Wikidata” (Wikidata SPARQL `schema:about`) |
+| Entity view | “Show details” loads every localisation (name, description, article link) plus image, entity URL, Google News/Trends links and a copyable entity ID |
+| ID lookups | Pasting `/m/…` or `/g/…` into the search box resolves that exact entity (the resolver's `#/m/…` behaviour) |
+| Verdict copy | Honest framing: an entity is *necessary but not sufficient* — Google still decides whether to draw a panel. No match becomes a booking CTA |
+| Key safety | `GOOGLE_KG_API_KEY` is **server-only**; the browser never sees it (unlike the reference repo, which inlines a `VITE_` key) |
+| Abuse control | 20 checks per IP per minute through the shared rate limiter (KV-backed when configured) |
+| Cost control | In-memory cache: searches 10 min, entities 30 min, Wikidata 1 h; `metric()` counters per outcome |
+| Degraded mode | Without the key the API answers `503 NOT_CONFIGURED` and the page shows a neutral message — the build still succeeds |
+| SEO | Canonical, OG/Twitter card, `WebApplication` + `FAQPage` + `BreadcrumbList` JSON-LD, sitemap entry, header pill and footer link |
+
+## Documentation
+
+Two documents live in the repo:
+
+| File | Contents |
+|------|----------|
+| `REPORT.md` | Current state of the whole app: verification results, every fix in this pass, the SEO/perf/skeleton/UX work, known limitations and the operations runbook |
+| `docs/project-review.md` | The original deep review (28 Nov 2026). Historical — its status table is superseded by `REPORT.md`. |
 
 ## Tests
 
@@ -141,11 +176,12 @@ Requires Cloudinary credentials (`CLOUDINARY_URL` or separate key/secret). Image
 npm run test
 ```
 
-Vitest runs `src/**/*.test.js`. Current coverage:
-- `validateBlogPost` — title/excerpt/content limits, status validation, slug generation, HTML sanitization and block normalisation (`div` → `p`, `h1` → `h2`, styled spans → `strong`/`em`/`u`)
+Vitest runs `src/**/*.test.js`. Current coverage (48 tests):
+- `validateBlogPost` — title/excerpt/content limits, status validation, slug generation, HTML sanitisation and block normalisation (`div` → `p`, `h1` → `h2`, styled spans → `strong`/`em`/`u`)
 - `validateSiteSettings` — required fields, length limits, logo URL validation, partial payloads
 - `isSameOriginRequest` — direct hosts, Vercel/proxy headers, custom domains and cross-site rejection
-- `describeSignInError` — Firebase sign-in failure codes (`auth/unauthorized-domain`, blocked pop-ups, API-key referrer restrictions, missing public config)
+- `describeSignInError` — Firebase sign-in failure codes
+- Rate limiting — per-IP buckets, per-account buckets, no shared "empty email" bucket, header normalisation, `Retry-After`
 
 ## Security notes
 
@@ -156,7 +192,7 @@ Vitest runs `src/**/*.test.js`. Current coverage:
 
 ## Deploy on Vercel
 
-Connect the repository to [Vercel](https://vercel.com). Add all environment variables from `.env.example` (except `.env.bak` and `admin.json`, which are local-only). The project builds with Turbopack and deploys 27 routes (15 pages + 12 API routes).
+Connect the repository to [Vercel](https://vercel.com). Add all environment variables from `.env.example` (except `.env.bak` and `admin.json`, which are local-only). The project builds with Turbopack and deploys 27 routes: 21 pages/metadata routes (`/`, `/blog`, `/blog/[slug]`, the service and founder pages, `/login`, 8 admin pages, `/opengraph-image`, `/robots.txt`, `/sitemap.xml`, `not-found`) plus **6 API routes** under `/api/admin/*`.
 
 ```bash
 vercel --prod
@@ -185,12 +221,33 @@ curl -i -X POST https://<your-deployment>/api/admin/session \
 
 Finally, make sure the custom domain actually points at Vercel (DNS `A`/`CNAME`, or the Vercel project's Domains tab shows “Valid Configuration”). A domain still served by another host — for example Hostinger answers with `server: hcdn` — returns that host's response, so `/admin` never reaches this app.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request:
+
+```
+npm ci → npm run lint → npm run typecheck → npm run test → npm run build
+```
+
+No secrets are required. The production build succeeds with **no** environment
+variables (the app renders built-in defaults and the dashboard shows a
+*System status* panel listing what is unconfigured), so forks and PRs get a
+meaningful green/red signal.
+
+## Images
+
+Cloudinary delivery URLs are rendered by `src/components/CloudinaryImage.jsx`,
+which emits a Cloudinary-generated `srcset` (`w_320 … w_1600`, `q_auto,f_auto`)
+plus per-breakpoint `sizes`, so phones download a fraction of the bytes a desktop
+would. `next/image` is still used for local assets in `public/`.
+
 ## Project structure
 
 ```
 src/app/              App Router routes (public pages, admin pages, API routes)
 src/app/api/admin/    Admin API: session, settings, blog, users, media
-src/components/       Shared UI: header, footer, structured data, theme toggle
+src/components/       Shared UI: header, footer, structured data, theme toggle,
+                      CloudinaryImage (responsive srcset)
 src/components/sections/ 13 homepage Server Components
 src/components/ui/    UI kit: Button, Card, Field, Badge, Alert, Toast, Dialog, Skeleton, SaveBar, MetricCard
 src/components/media/ Media picker dialog
@@ -198,9 +255,10 @@ src/context/          AuthContext + AuthProvider (client session state)
 src/lib/admin/        session guard, request auth, blog, site settings, media, metrics
 src/lib/firebase/     admin (server), client (browser), identity checks
 src/lib/users/        registration, role assignment, listing, session versioning
-src/lib/              mongodb connection, formatting, Cloudinary config, media upload
+src/lib/              mongodb connection, formatting, Cloudinary config, media upload, site URL
 scripts/              bootstrap-admin.mjs (provision first admin)
 tests/mocks/          Vitest module mocks (server-only, next/cache)
+REPORT.md             Current app report: fixes, SEO, performance, skeletons, UX, runbook
 ```
 
 ## Documentation

@@ -173,8 +173,8 @@ function ItemCollection({
   fields,
   newItem,
   onChange,
-  renderNested,
-  primaryField,
+  renderNested = null,
+  primaryField = null,
 }) {
   const values = Array.isArray(items) ? items : [];
 
@@ -364,9 +364,9 @@ export default function HomeContentEditor({ content, onChange }) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
             Heading preview
           </p>
-          <p className="mt-3 font-display text-2xl font-bold leading-tight">
+          <p className="mt-3 text-balance font-display text-2xl font-bold leading-[1.15]">
             {content.hero.heading || "Dark heading line"}{" "}
-            <span className="bg-gradient-to-r from-brand via-brand-light to-[#c084fc] bg-clip-text text-transparent">
+            <span className="text-gradient bg-gradient-to-r from-brand via-brand-light to-[#c084fc]">
               {content.hero.highlight || "Gradient heading line"}
             </span>
           </p>

@@ -1,6 +1,6 @@
 import { metric } from "@vercel/functions";
 import { NextResponse } from "next/server";
-import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
+import { getRequestAdmin, getRequestAdminVerified, isSameOriginRequest } from "@/lib/admin/request";
 import {
   assignUserRole,
   bumpSessionVersion,
@@ -63,7 +63,8 @@ export async function PATCH(request) {
   }
 
   try {
-    const admin = await getRequestAdmin();
+    // Role changes are the most sensitive write in the app: verify strictly.
+    const admin = await getRequestAdminVerified();
     if (!admin) {
       recordUsersMetric("role_updates", "denied", startedAt);
       return jsonResponse({ error: "Please sign in to continue." }, 401);

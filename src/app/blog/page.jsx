@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import CloudinaryImage from "@/components/CloudinaryImage";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { buildDeliveryUrl } from "@/lib/cloudinary/shared";
+import Skeleton from "@/components/ui/Skeleton";
 import { listPublishedBlogPosts } from "@/lib/admin/blog";
 
 export const metadata = {
@@ -44,7 +44,7 @@ async function BlogIndexContent() {
     <div className="mx-auto max-w-[1080px] px-6 py-16 sm:py-24">
       <header className="max-w-2xl">
         <p className="text-sm font-semibold text-brand">Ideas & insights</p>
-        <h1 className="mt-3 font-display text-4xl font-bold tracking-tight sm:text-5xl">
+        <h1 className="mt-3 text-balance font-display text-4xl font-bold tracking-tight sm:text-5xl">
           The Panel PR blog
         </h1>
         <p className="mt-5 text-lg leading-relaxed text-ink-secondary">
@@ -62,15 +62,14 @@ async function BlogIndexContent() {
             >
               {post.imageUrl ? (
                 <div className="aspect-[16/9] w-full bg-surface-alt">
-                  <Image
-                    src={buildDeliveryUrl(post.imageUrl, {
-                      width: 800,
-                      height: 450,
-                    })}
+                  <CloudinaryImage
+                    src={post.imageUrl}
                     alt={post.imageAlt || post.title}
                     width={800}
                     height={450}
-                    unoptimized
+                    aspect={16 / 9}
+                    widths={[400, 640, 800, 1080, 1280]}
+                    sizes="(min-width: 1080px) 520px, (min-width: 768px) 45vw, 100vw"
                     className="h-full w-full object-cover"
                   />
                 </div>
@@ -112,18 +111,39 @@ async function BlogIndexContent() {
   );
 }
 
+function BlogIndexSkeleton() {
+  return (
+    <div className="mx-auto max-w-[1080px] px-6 py-16 sm:py-24" aria-busy="true">
+      <span className="sr-only" role="status" aria-live="polite">
+        Loading articles
+      </span>
+      <Skeleton className="h-3 w-28" />
+      <Skeleton className="mt-4 h-12 w-2/3 max-sm:w-full" />
+      <Skeleton className="mt-4 h-5 w-1/2 max-sm:w-4/5" />
+      <div className="mt-12 grid gap-5 md:grid-cols-2">
+        {[0, 1, 2, 3].map((item) => (
+          <div key={item} className="overflow-hidden rounded-3xl border border-line bg-surface">
+            <Skeleton className="aspect-[16/9] w-full rounded-none" />
+            <div className="p-7 sm:p-8">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="mt-4 h-7 w-4/5" />
+              <Skeleton className="mt-4 h-4 w-full" />
+              <Skeleton className="mt-2 h-4 w-3/4" />
+              <Skeleton className="mt-7 h-4 w-32" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function BlogPage() {
   return (
     <>
       <SiteHeader />
       <main className="min-h-[65vh] bg-page">
-        <Suspense
-          fallback={
-            <div className="mx-auto max-w-[1080px] px-6 py-24 text-sm text-muted">
-              Loading articles…
-            </div>
-          }
-        >
+        <Suspense fallback={<BlogIndexSkeleton />}>
           <BlogIndexContent />
         </Suspense>
       </main>

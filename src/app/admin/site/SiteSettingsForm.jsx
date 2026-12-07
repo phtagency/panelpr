@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import Alert from "@/components/ui/Alert";
@@ -148,7 +149,7 @@ export default function SiteSettingsForm({ initialSettings, updatedAt, updatedBy
               : "Nothing saved yet — these are the built-in defaults."}
           </p>
         </div>
-        <a
+        <Link
           href="/"
           target="_blank"
           rel="noopener noreferrer"
@@ -156,7 +157,7 @@ export default function SiteSettingsForm({ initialSettings, updatedAt, updatedBy
         >
           <ExternalLink size={14} aria-hidden="true" />
           View homepage
-        </a>
+        </Link>
       </header>
 
       <AccessibleTabs

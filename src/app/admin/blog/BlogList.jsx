@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, FileText, PenLine, Search, Trash } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import ButtonLink from "@/components/ui/ButtonLink";
 import Dialog from "@/components/ui/Dialog";
 import EmptyState from "@/components/ui/EmptyState";
+import Skeleton from "@/components/ui/Skeleton";
+import CloudinaryImage from "@/components/CloudinaryImage";
 import { useToast } from "@/components/ui/Toast";
-import { buildDeliveryUrl } from "@/lib/cloudinary/shared";
 import { formatRelativeTime } from "@/lib/format";
 
 const statusFilters = [
@@ -19,37 +19,139 @@ const statusFilters = [
   { id: "draft", label: "Drafts" },
 ];
 
-export default function BlogList({ initialPosts, counts, role }) {
+const PAGE_SIZE = 20;
+
+function PostRowSkeleton() {
+  return (
+    <li className="rounded-card border border-line bg-panel p-4 sm:p-5" aria-hidden="true">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1 space-y-2">
+          <Skeleton className="h-4 w-24 rounded-full" />
+          <Skeleton className="h-5 w-2/3" />
+          <Skeleton className="h-3 w-32" />
+          <Skeleton className="h-3 w-full max-w-md" />
+        </div>
+        <Skeleton className="h-9 w-20 rounded-control" />
+      </div>
+    </li>
+  );
+}
+
+export default function BlogList({
+  initialPosts,
+  counts: initialCounts,
+  hasMore: initialHasMore,
+  nextCursor: initialNextCursor,
+  role,
+}) {
   const toast = useToast();
   const [posts, setPosts] = useState(initialPosts);
+  const [counts, setCounts] = useState(initialCounts);
+  const [nextCursor, setNextCursor] = useState(initialNextCursor ?? null);
+  const [hasMore, setHasMore] = useState(Boolean(initialHasMore));
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const firstRender = useRef(true);
 
   const isEditor = role === "editor";
 
-  const localCounts = useMemo(
-    () => ({
-      all: posts.length,
-      published: posts.filter((post) => post.status === "published").length,
-      draft: posts.filter((post) => post.status === "draft").length,
-    }),
-    [posts],
+  const fetchPage = useCallback(
+    async (signal) => {
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
+      if (status !== "all") params.set("status", status);
+      if (query.trim()) params.set("q", query.trim());
+
+      const response = await fetch(`/api/admin/blog?${params}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+        signal,
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || "Blog posts could not be loaded.");
+      }
+      return payload;
+    },
+    [query, status],
   );
 
-  const filtered = useMemo(() => {
-    const search = query.trim().toLowerCase();
-    return posts.filter((post) => {
-      if (status !== "all" && post.status !== status) return false;
-      if (!search) return true;
-      return (
-        post.title.toLowerCase().includes(search) ||
-        post.slug.toLowerCase().includes(search) ||
-        (post.excerpt ?? "").toLowerCase().includes(search)
+  // Search and status filters run in MongoDB, so every post stays reachable —
+  // not just the first page that happened to be rendered.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setIsLoading(true);
+      setLoadError("");
+      try {
+        const payload = await fetchPage(controller.signal);
+        setPosts(payload.posts ?? []);
+        setCounts(payload.counts ?? initialCounts);
+        setNextCursor(payload.nextCursor ?? null);
+        setHasMore(Boolean(payload.hasMore));
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+        setLoadError(
+          error instanceof Error ? error.message : "Blog posts could not be loaded.",
+        );
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    }, 280);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [fetchPage, initialCounts]);
+
+  async function loadMore() {
+    if (!nextCursor) {
+      setHasMore(false);
+      return;
+    }
+
+    setIsLoadingMore(true);
+    try {
+      const params = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        cursor: nextCursor,
+      });
+      if (status !== "all") params.set("status", status);
+      if (query.trim()) params.set("q", query.trim());
+
+      const response = await fetch(`/api/admin/blog?${params}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || "More posts could not be loaded.");
+      }
+
+      setPosts((current) => {
+        const seen = new Set(current.map((post) => post.id));
+        return [...current, ...payload.posts.filter((post) => !seen.has(post.id))];
+      });
+      setNextCursor(payload.nextCursor ?? null);
+      setHasMore(Boolean(payload.hasMore));
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "More posts could not be loaded.",
       );
-    });
-  }, [posts, query, status]);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }
 
   async function deletePost() {
     if (!pendingDelete) return;
@@ -68,6 +170,11 @@ export default function BlogList({ initialPosts, counts, role }) {
       }
 
       setPosts((current) => current.filter((post) => post.id !== pendingDelete.id));
+      setCounts((current) => ({
+        ...current,
+        all: Math.max(0, (current.all ?? 0) - 1),
+        [pendingDelete.status]: Math.max(0, (current[pendingDelete.status] ?? 0) - 1),
+      }));
       toast.success(`“${pendingDelete.title}” was deleted.`);
       setPendingDelete(null);
     } catch (deleteError) {
@@ -80,8 +187,6 @@ export default function BlogList({ initialPosts, counts, role }) {
       setIsDeleting(false);
     }
   }
-
-  const showingTruncated = counts.all > posts.length;
 
   return (
     <div>
@@ -133,7 +238,7 @@ export default function BlogList({ initialPosts, counts, role }) {
               >
                 {filter.label}
                 <span className="tabular-nums text-[11px] text-muted">
-                  {localCounts[filter.id]}
+                  {counts?.[filter.id] ?? 0}
                 </span>
               </button>
             );
@@ -141,17 +246,22 @@ export default function BlogList({ initialPosts, counts, role }) {
         </div>
       </div>
 
-      {showingTruncated ? (
-        <p className="mt-3 text-xs text-muted">
-          Showing the {posts.length} most recently updated posts of {counts.all}. Use
-          search to narrow the list.
+      {loadError ? (
+        <p role="alert" className="mt-3 text-xs font-medium text-danger">
+          {loadError}
         </p>
       ) : null}
 
-      <div className="mt-5">
-        {filtered.length ? (
+      <div className="mt-5" aria-busy={isLoading || undefined}>
+        {isLoading ? (
           <ul className="space-y-2.5">
-            {filtered.map((post) => (
+            {[0, 1, 2, 3].map((item) => (
+              <PostRowSkeleton key={item} />
+            ))}
+          </ul>
+        ) : posts.length ? (
+          <ul className="space-y-2.5">
+            {posts.map((post) => (
               <li
                 key={post.id}
                 className="rounded-card border border-line bg-panel p-4 transition hover:border-brand/25 sm:p-5"
@@ -160,15 +270,14 @@ export default function BlogList({ initialPosts, counts, role }) {
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     {post.imageUrl ? (
                       <div className="hidden h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-line bg-panel-raised sm:block">
-                        <Image
-                          src={buildDeliveryUrl(post.imageUrl, {
-                            width: 240,
-                            height: 160,
-                          })}
-                          alt=""
+                        <CloudinaryImage
+                          src={post.imageUrl}
+                          alt={post.imageAlt || post.title}
                           width={240}
                           height={160}
-                          unoptimized
+                          aspect={3 / 2}
+                          widths={[160, 240, 320]}
+                          sizes="96px"
                           className="h-full w-full object-cover"
                         />
                       </div>
@@ -178,7 +287,7 @@ export default function BlogList({ initialPosts, counts, role }) {
                       <Badge tone={post.status === "published" ? "success" : "warning"}>
                         {post.status === "published" ? "Published" : "Draft"}
                       </Badge>
-                      <span className="text-[11px] text-muted">
+                      <span className="text-[11px] text-muted" suppressHydrationWarning>
                         Updated {formatRelativeTime(post.updatedAt)}
                       </span>
                     </div>
@@ -235,14 +344,16 @@ export default function BlogList({ initialPosts, counts, role }) {
         ) : (
           <EmptyState
             icon={FileText}
-            title={posts.length ? "No posts match your filters" : "No articles yet"}
+            title={
+              (counts?.all ?? 0) > 0 ? "No posts match your filters" : "No articles yet"
+            }
             description={
-              posts.length
+              (counts?.all ?? 0) > 0
                 ? "Try a different search term or status filter."
                 : "Create your first draft — you can keep editing until you publish."
             }
             action={
-              posts.length ? (
+              (counts?.all ?? 0) > 0 ? (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -262,6 +373,23 @@ export default function BlogList({ initialPosts, counts, role }) {
           />
         )}
       </div>
+
+      {hasMore && !isLoading ? (
+        <div className="mt-5 flex flex-col items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={loadMore}
+            loading={isLoadingMore}
+            disabled={isLoadingMore}
+          >
+            Load more posts
+          </Button>
+          <p className="text-[11px] text-muted">
+            Showing {posts.length} of {counts?.all ?? posts.length} posts
+          </p>
+        </div>
+      ) : null}
 
       <Dialog
         open={Boolean(pendingDelete)}

@@ -418,7 +418,7 @@ export function mergeHomeContent(input, base = DEFAULT_HOME_CONTENT) {
       return [
         key,
         isPlainObject(defaultValue) && isPlainObject(inputValue)
-          ? mergeHomeContent(inputValue, defaultValue)
+          ? mergeHomeContent(inputValue, /** @type {any} */ (defaultValue))
           : inputValue,
       ];
     }),

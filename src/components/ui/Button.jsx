@@ -7,15 +7,14 @@ export default function Button({
   variant = "primary",
   size = "md",
   loading = false,
-  icon: Icon,
+  icon: Icon = null,
   className = "",
-  children,
-  type = "button",
+  children = null,
   ...props
 }) {
   return (
     <button
-      type={type}
+      type="button"
       aria-busy={loading || undefined}
       className={controlStyles({ variant, size, className })}
       {...props}

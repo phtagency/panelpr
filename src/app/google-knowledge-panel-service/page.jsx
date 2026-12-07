@@ -253,6 +253,14 @@ export const metadata = {
       "Create, claim, optimize and recover your Google Knowledge Panel. 500+ delivered. Basic $499; Advanced $799.",
     url: serviceUrl,
     siteName: "Panel PR",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Google Knowledge Panel Service | Panel PR",
+    description:
+      "Create, claim, optimize and recover your Google Knowledge Panel. 500+ delivered. Basic $499; Advanced $799.",
+    images: ["/opengraph-image"],
   },
 };
 
@@ -289,7 +297,7 @@ export default function GoogleKnowledgePanelServicePage() {
                 />
                 Understanding Knowledge Panels
               </p>
-              <h1 className="mb-5 font-display text-[clamp(2.5rem,6vw,4.75rem)] leading-[1.05] font-extrabold tracking-[-0.035em]">
+              <h1 className="mb-5 text-balance break-words font-display text-[clamp(2.5rem,6vw,4.75rem)] leading-[1.08] font-extrabold tracking-[-0.035em]">
                 Google Knowledge Panel Service
               </h1>
               <p className="mb-8 max-w-[42em] text-lg leading-relaxed text-ink-secondary">
@@ -384,7 +392,7 @@ export default function GoogleKnowledgePanelServicePage() {
                     index === 0 ? "border-brand" : "border-line"
                   }`}
                 >
-                  <span className="mb-3 block font-display text-[40px] leading-none font-extrabold tracking-[-0.03em] text-brand">
+                  <span className="mb-3 block font-display text-[40px] leading-[1.1] font-extrabold tracking-[-0.03em] tabular-nums text-brand">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <h3 className="mb-2 font-display text-xl font-bold">

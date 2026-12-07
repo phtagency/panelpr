@@ -9,7 +9,7 @@ export default function ButtonLink({
   href,
   variant = "primary",
   size = "md",
-  icon: Icon,
+  icon: Icon = null,
   className = "",
   external = false,
   children,

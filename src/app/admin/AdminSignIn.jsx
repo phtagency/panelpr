@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FileText, PanelsTopLeft, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import Alert from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
 import { useAuth } from "@/context/AuthContext";
@@ -32,12 +32,6 @@ function GoogleMark() {
     </svg>
   );
 }
-
-const benefits = [
-  [PanelsTopLeft, "Brand and homepage", "Keep the site current."],
-  [FileText, "Content studio", "Draft, review and publish articles."],
-  [ShieldCheck, "Role-based access", "Tools match your role."],
-];
 
 export default function AdminSignIn({ configurationIssue = false }) {
   const router = useRouter();
@@ -123,24 +117,6 @@ export default function AdminSignIn({ configurationIssue = false }) {
             Manage your brand, site content, and publishing workflow in one
             focused workspace.
           </p>
-          {/* <div className="mt-10 grid max-w-lg gap-3">
-            {benefits.map(([Icon, title, description]) => (
-              <div
-                key={title}
-                className="flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.04] p-4"
-              >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-brand/25 bg-brand/10 text-brand-light">
-                  <Icon size={18} aria-hidden="true" />
-                </span>
-                <span>
-                  <span className="block text-sm font-semibold text-white">
-                    {title}
-                  </span>
-                  <span className="mt-1 block text-xs text-white/70">{description}</span>
-                </span>
-              </div>
-            ))}
-          </div> */}
         </div>
 
         <p className="relative text-sm text-white/70">

@@ -58,12 +58,13 @@ function Avatar({ user, size = 36 }) {
 export default function UsersTable({
   initialUsers,
   initialHasMore,
-  initialNextSkip,
+  initialNextCursor,
   currentUid,
+  pendingWindowStart = null,
 }) {
   const toast = useToast();
   const [users, setUsers] = useState(initialUsers);
-  const [nextSkip, setNextSkip] = useState(initialNextSkip);
+  const [nextCursor, setNextCursor] = useState(initialNextCursor);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -82,13 +83,21 @@ export default function UsersTable({
     [users],
   );
 
-  const requests = useMemo(
-    () =>
-      users.filter(
-        (user) => user.role === "user" && Boolean(user.lastLoginAt),
-      ),
-    [users],
-  );
+  const requests = useMemo(() => {
+    // Same 14-day window the Overview uses, so both surfaces agree on what
+    // counts as a pending access request. The cutoff is supplied by the server
+    // component so this stays a pure calculation.
+    const cutoff = pendingWindowStart
+      ? new Date(pendingWindowStart).getTime()
+      : Number.NEGATIVE_INFINITY;
+
+    return users.filter(
+      (user) =>
+        user.role === "user" &&
+        user.lastLoginAt &&
+        new Date(user.lastLoginAt).getTime() >= cutoff,
+    );
+  }, [users, pendingWindowStart]);
 
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -103,19 +112,32 @@ export default function UsersTable({
   }, [users, query, roleFilter]);
 
   async function loadMore() {
+    if (!nextCursor) {
+      setHasMore(false);
+      return;
+    }
+
     setLoadingMore(true);
     try {
-      const response = await fetch(`/api/admin/users?skip=${nextSkip}`, {
-        credentials: "same-origin",
-        cache: "no-store",
-      });
+      const response = await fetch(
+        `/api/admin/users?cursor=${encodeURIComponent(nextCursor)}`,
+        {
+          credentials: "same-origin",
+          cache: "no-store",
+        },
+      );
       const payload = await response.json();
       if (!response.ok) {
         throw new Error(payload.error || "More accounts could not be loaded.");
       }
-      setUsers((current) => [...current, ...payload.users]);
-      setNextSkip(payload.nextSkip);
-      setHasMore(payload.hasMore);
+
+      setUsers((current) => {
+        // Guard against duplicates even if a cursor is replayed.
+        const seen = new Set(current.map((user) => user.uid));
+        return [...current, ...payload.users.filter((user) => !seen.has(user.uid))];
+      });
+      setNextCursor(payload.nextCursor ?? null);
+      setHasMore(Boolean(payload.hasMore && payload.nextCursor));
     } catch (loadError) {
       toast.error(
         loadError instanceof Error
@@ -232,7 +254,10 @@ export default function UsersTable({
                       {user.name || "Google user"}
                     </p>
                     <p className="truncate text-xs text-muted">
-                      {user.email} · asked {formatRelativeTime(user.lastLoginAt)}
+                      {user.email} ·{" "}
+                      <span suppressHydrationWarning>
+                        asked {formatRelativeTime(user.lastLoginAt)}
+                      </span>
                     </p>
                   </div>
                   <Button
@@ -288,8 +313,58 @@ export default function UsersTable({
             </div>
           </div>
           {filtered.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[660px] border-collapse text-left text-sm">
+            <>
+              {/* Phones get tappable cards; tables reflow badly on narrow screens. */}
+              <ul className="divide-y divide-line md:hidden">
+                {filtered.map((user) => (
+                  <li key={user.uid} className="flex flex-col gap-3 p-4">
+                    <div className="flex items-start gap-3">
+                      <Avatar user={user} />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-2 truncate font-semibold text-ink">
+                          {user.name || "Google user"}
+                          {user.uid === currentUid ? (
+                            <span className="rounded-full border border-brand/30 bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-light">
+                              You
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="truncate text-xs text-muted">{user.email}</p>
+                      </div>
+                      <Badge
+                        tone={
+                          user.role === "admin"
+                            ? "brand"
+                            : user.role === "editor"
+                              ? "success"
+                              : "neutral"
+                        }
+                        className="shrink-0 capitalize"
+                      >
+                        {user.role === "user" ? "No access" : user.role}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-muted" suppressHydrationWarning>
+                        {user.lastLoginAt
+                          ? `Last active ${formatRelativeTime(user.lastLoginAt)}`
+                          : "Never signed in"}
+                      </p>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => openRoleDialog(user)}
+                        disabled={user.uid === currentUid}
+                      >
+                        Change role
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[660px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-line text-[11px] uppercase tracking-[0.12em] text-muted">
                     <th scope="col" className="px-4 py-3 font-semibold">
@@ -339,7 +414,10 @@ export default function UsersTable({
                           {user.role === "user" ? "No access" : user.role}
                         </Badge>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-muted">
+                      <td
+                        className="whitespace-nowrap px-4 py-3 text-xs text-muted"
+                        suppressHydrationWarning
+                      >
                         {user.lastLoginAt ? formatRelativeTime(user.lastLoginAt) : "Never"}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -361,7 +439,8 @@ export default function UsersTable({
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           ) : (
             <div className="p-4">
               <EmptyState

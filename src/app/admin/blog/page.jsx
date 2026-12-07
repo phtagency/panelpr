@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import Skeleton from "@/components/ui/Skeleton";
-import { countAdminBlogPosts, listAdminBlogPosts } from "@/lib/admin/blog";
+import {
+  countAdminBlogPosts,
+  listAdminBlogPostsPage,
+} from "@/lib/admin/blog";
 import { getAdminSession } from "@/lib/admin/session";
 import { hasMongoConfiguration } from "@/lib/mongodb";
 import BlogList from "./BlogList";
@@ -29,15 +32,31 @@ async function BlogData() {
   if (!user) return null;
 
   if (!hasMongoConfiguration()) {
-    return <BlogList initialPosts={[]} counts={{ all: 0, draft: 0, published: 0 }} role={user.role} />;
+    return (
+      <BlogList
+        initialPosts={[]}
+        counts={{ all: 0, draft: 0, published: 0 }}
+        hasMore={false}
+        nextCursor={null}
+        role={user.role}
+      />
+    );
   }
 
-  const [posts, counts] = await Promise.all([
-    listAdminBlogPosts(user.role, { limit: 100 }),
+  const [page, counts] = await Promise.all([
+    listAdminBlogPostsPage(user.role, { limit: 20 }),
     countAdminBlogPosts(user.role),
   ]);
 
-  return <BlogList initialPosts={posts} counts={counts} role={user.role} />;
+  return (
+    <BlogList
+      initialPosts={page.posts}
+      counts={counts}
+      hasMore={page.hasMore}
+      nextCursor={page.nextCursor}
+      role={user.role}
+    />
+  );
 }
 
 export default function AdminBlogPage() {

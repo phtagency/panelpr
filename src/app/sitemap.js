@@ -1,18 +1,32 @@
 import { getMongoDb, hasMongoConfiguration } from "@/lib/mongodb";
-
-const baseUrl = "https://panelpr.com";
+import { getSiteUrl } from "@/lib/site-url";
 
 export default async function sitemap() {
+  const siteUrl = getSiteUrl();
+  const buildDate = new Date();
+
   const entries = [
-    { url: `${baseUrl}/`, changeFrequency: "monthly", priority: 1 },
-    { url: `${baseUrl}/blog`, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${siteUrl}/`, changeFrequency: "weekly", priority: 1, lastModified: buildDate },
+    { url: `${siteUrl}/blog`, changeFrequency: "weekly", priority: 0.8, lastModified: buildDate },
     {
-      url: `${baseUrl}/google-knowledge-panel-service/`,
+      url: `${siteUrl}/google-knowledge-panel-service/`,
       changeFrequency: "monthly",
-      priority: 0.8,
+      priority: 0.9,
+      lastModified: buildDate,
     },
-    { url: `${baseUrl}/shovon-ahmed/`, changeFrequency: "monthly", priority: 0.6 },
-  ].map((entry) => ({ ...entry, lastModified: new Date() }));
+    {
+      url: `${siteUrl}/check-knowledge-panel`,
+      changeFrequency: "monthly",
+      priority: 0.9,
+      lastModified: buildDate,
+    },
+    {
+      url: `${siteUrl}/shovon-ahmed/`,
+      changeFrequency: "monthly",
+      priority: 0.7,
+      lastModified: buildDate,
+    },
+  ];
 
   if (!hasMongoConfiguration()) return entries;
 
@@ -23,15 +37,17 @@ export default async function sitemap() {
         { status: "published" },
         { projection: { slug: 1, updatedAt: 1, publishedAt: 1 } },
       )
-      .sort({ publishedAt: -1 })
+      .sort({ publishedAt: -1, _id: -1 })
       .limit(1000)
       .toArray();
 
     return [
       ...entries,
       ...posts.map((post) => ({
-        url: `${baseUrl}/blog/${post.slug}`,
-        lastModified: post.updatedAt ?? post.publishedAt ?? new Date(),
+        url: `${siteUrl}/blog/${post.slug}`,
+        // Real edit timestamps tell crawlers what actually changed. Stamping
+        // "now" on every request trains them to ignore the field.
+        lastModified: post.updatedAt ?? post.publishedAt ?? buildDate,
         changeFrequency: "monthly",
         priority: 0.6,
       })),

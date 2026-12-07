@@ -1,13 +1,13 @@
 import { metric } from "@vercel/functions";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
+import { getRequestAdmin, getRequestAdminVerified, isSameOriginRequest } from "@/lib/admin/request";
 import {
   countAdminBlogPosts,
   deleteBlogPost,
-  getAdminBlogPost,
+  getAdminBlogPostForEditor,
   isValidBlogPostId,
-  listAdminBlogPosts,
+  listAdminBlogPostsPage,
   saveBlogPost,
   validateBlogPost,
 } from "@/lib/admin/blog";
@@ -65,9 +65,21 @@ export const GET = withBlogMetrics("list", async (request) => {
 
     const id = searchParams.get("id");
     if (id) {
-      const post = await getAdminBlogPost(id, admin.role);
-      if (!post) return jsonResponse({ error: "Blog post was not found." }, 404);
-      return jsonResponse({ post });
+      const result = await getAdminBlogPostForEditor(id, admin.role);
+      if (result.status === "not_found") {
+        return jsonResponse({ error: "Blog post was not found." }, 404);
+      }
+      if (result.status === "forbidden") {
+        return jsonResponse(
+          {
+            error:
+              "This post belongs to an administrator and can only be changed by one.",
+            code: "POST_FORBIDDEN",
+          },
+          403,
+        );
+      }
+      return jsonResponse({ post: result.post });
     }
 
     const status = searchParams.get("status") ?? "all";
@@ -76,17 +88,23 @@ export const GET = withBlogMetrics("list", async (request) => {
     }
 
     const query = (searchParams.get("q") ?? "").slice(0, 80);
-    const limit = Number(searchParams.get("limit") ?? 60);
-    if (!Number.isFinite(limit) || limit < 1 || limit > 200) {
+    const cursor = searchParams.get("cursor");
+    const limit = Number(searchParams.get("limit") ?? 20);
+    if (!Number.isFinite(limit) || limit < 1 || limit > 100) {
       return jsonResponse({ error: "The requested page size is invalid." }, 400);
     }
 
-    const [posts, counts] = await Promise.all([
-      listAdminBlogPosts(admin.role, { status, query, limit }),
+    const [page, counts] = await Promise.all([
+      listAdminBlogPostsPage(admin.role, { status, query, limit, cursor }),
       countAdminBlogPosts(admin.role),
     ]);
 
-    return jsonResponse({ posts, counts });
+    return jsonResponse({
+      posts: page.posts,
+      counts,
+      hasMore: page.hasMore,
+      nextCursor: page.nextCursor,
+    });
   } catch {
     console.error("Admin blog posts could not be loaded from MongoDB.");
     return jsonResponse(
@@ -106,7 +124,9 @@ async function writePost(request) {
   }
 
   try {
-    const admin = await getRequestAdmin();
+    // Writes re-verify with Firebase (checkRevoked) so a revoked session or a
+    // demoted role cannot publish or delete.
+    const admin = await getRequestAdminVerified();
     if (!admin) return jsonResponse({ error: "Admin authentication is required." }, 401);
 
     const parsed = await readRequestBody(request);
@@ -150,7 +170,7 @@ export const DELETE = withBlogMetrics("deletes", async (request) => {
   }
 
   try {
-    const admin = await getRequestAdmin();
+    const admin = await getRequestAdminVerified();
     if (!admin) return jsonResponse({ error: "Admin authentication is required." }, 401);
 
     const parsed = await readRequestBody(request);

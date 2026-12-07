@@ -382,7 +382,7 @@ export default function ShovonAhmedPage() {
                 />
                 World’s most prolific Google Knowledge Panel creator
               </p>
-              <h1 className="mb-5 font-display text-[clamp(2.75rem,6vw,5rem)] leading-[1.02] font-extrabold tracking-[-0.04em]">
+              <h1 className="mb-5 text-balance break-words font-display text-[clamp(2.75rem,6vw,5rem)] leading-[1.06] font-extrabold tracking-[-0.04em]">
                 Meet{" "}
                 <a
                   href={googlePanelUrl}
@@ -808,7 +808,7 @@ export default function ShovonAhmedPage() {
         <section className="py-24 max-md:py-16">
           <div className="mx-auto max-w-[1200px] px-6">
             <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-brand-dark via-brand to-brand-light px-8 py-16 text-center text-white before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_30%_50%,rgb(255_255_255_/_0.1)_0%,transparent_60%)] before:content-['']">
-              <h2 className="relative mx-auto mb-4 max-w-[14em] font-display text-[clamp(2rem,5vw,3.5rem)] leading-tight font-extrabold">
+              <h2 className="relative mx-auto mb-4 max-w-[14em] text-balance font-display text-[clamp(2rem,5vw,3.5rem)] leading-[1.15] font-extrabold">
                 Let’s get you a Google Knowledge Panel.
               </h2>
               <p className="relative mb-8 text-lg text-white/85">

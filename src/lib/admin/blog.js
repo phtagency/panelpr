@@ -139,6 +139,7 @@ function toBlogListItem(post) {
     status: post.status,
     author: post.author,
     imageUrl: post.imageUrl ?? "",
+    imageAlt: post.imageAlt ?? "",
     imagePublicId: post.imagePublicId ?? "",
     publishedAt: post.publishedAt?.toISOString() ?? null,
     updatedAt: post.updatedAt?.toISOString() ?? null,
@@ -253,6 +254,11 @@ async function getPostsCollection() {
       .createIndexes([
         { key: { slug: 1 }, name: "unique_blog_post_slug", unique: true },
         { key: { status: 1, updatedAt: -1 }, name: "blog_posts_by_status_updated" },
+        {
+          // Keyset pagination for the admin list: (updatedAt, _id) descending.
+          key: { updatedAt: -1, _id: -1 },
+          name: "blog_posts_by_updated_cursor",
+        },
       ])
       .catch((error) => {
         blogSlugIndexPromise = null;
@@ -277,6 +283,73 @@ export async function listAdminBlogPosts(
   return posts.map(toBlogListItem);
 }
 
+/**
+ * Cursor-paginated admin list. The dashboard uses this so search and status
+ * filters run in MongoDB instead of over whatever page happened to be loaded.
+ */
+export async function listAdminBlogPostsPage(
+  role = "admin",
+  { status = "all", query = "", limit = 20, cursor = null } = {},
+) {
+  if (!hasBlogAccess(role)) {
+    return { posts: [], hasMore: false, nextCursor: null };
+  }
+
+  const pageSize = Math.min(Math.max(Number(limit) || 20, 1), 100);
+  const filter = buildAdminFilter(role, status, query);
+  const parsedCursor = decodePostCursor(cursor);
+  if (parsedCursor) {
+    filter.$and = [
+      {
+        $or: [
+          { updatedAt: { $lt: parsedCursor.updatedAt } },
+          { updatedAt: parsedCursor.updatedAt, _id: { $lt: parsedCursor.id } },
+        ],
+      },
+    ];
+  }
+
+  const records = await (await getPostsCollection())
+    .find(filter)
+    .sort({ updatedAt: -1, _id: -1 })
+    .limit(pageSize + 1)
+    .toArray();
+
+  const posts = records.slice(0, pageSize);
+  const hasMore = records.length > pageSize;
+  const last = posts[posts.length - 1];
+
+  return {
+    posts: posts.map(toBlogListItem),
+    hasMore,
+    nextCursor: hasMore && last ? encodePostCursor(last) : null,
+  };
+}
+
+function encodePostCursor(post) {
+  return Buffer.from(
+    JSON.stringify({
+      updatedAt: post.updatedAt ? new Date(post.updatedAt).toISOString() : null,
+      id: post._id.toString(),
+    }),
+  ).toString("base64url");
+}
+
+function decodePostCursor(cursor) {
+  if (typeof cursor !== "string" || !cursor) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf-8"));
+    if (typeof parsed?.id !== "string" || !ObjectId.isValid(parsed.id)) return null;
+    if (!parsed.updatedAt) return null;
+    const updatedAt = new Date(parsed.updatedAt);
+    if (Number.isNaN(updatedAt.getTime())) return null;
+    return { updatedAt, id: new ObjectId(parsed.id) };
+  } catch {
+    return null;
+  }
+}
+
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -292,6 +365,7 @@ function hasBlogAccess(role) {
 }
 
 function buildAdminFilter(role, status, query) {
+  /** @type {Record<string, any>} */
   const filter = { ...editorScope(role) };
 
   if (status === "draft" || status === "published") {
@@ -319,24 +393,54 @@ export async function countAdminBlogPosts(role = "admin") {
   return { all, draft, published };
 }
 
-export async function getAdminBlogPost(id, role = "admin") {
-  if (!isValidBlogPostId(id)) return null;
+/**
+ * Resolves a post for the editor screen and distinguishes "not found" from
+ * "exists but is owned by an administrator". Editors get a real explanation
+ * instead of Next's generic 404.
+ */
+export async function getAdminBlogPostForEditor(id, role = "admin") {
+  if (!isValidBlogPostId(id)) return { status: "not_found" };
+
   const post = await (await getPostsCollection()).findOne({
     _id: new ObjectId(id),
   });
-  if (!post) return null;
-  if (!canEditBlogPost({ role }, post)) return null;
-  return toPublicPost(post);
+  if (!post) return { status: "not_found" };
+  if (!canEditBlogPost({ role }, post)) {
+    return { status: "forbidden", author: post.author ?? "" };
+  }
+
+  return { status: "ok", post: toPublicPost(post) };
 }
 
-export async function listPublishedBlogPosts() {
+/**
+ * Public blog index. Returns list items only — the full body is sanitized on the
+ * article page, so the index never pays for megabytes of HTML it does not use.
+ */
+export async function listPublishedBlogPosts({ limit = 100 } = {}) {
   await io();
   if (!hasMongoConfiguration()) return [];
   const posts = await (await getPostsCollection())
-    .find({ status: "published" })
-    .sort({ publishedAt: -1 })
+    .find(
+      { status: "published" },
+      {
+        projection: {
+          title: 1,
+          slug: 1,
+          excerpt: 1,
+          status: 1,
+          author: 1,
+          imageUrl: 1,
+          imageAlt: 1,
+          imagePublicId: 1,
+          publishedAt: 1,
+          updatedAt: 1,
+        },
+      },
+    )
+    .sort({ publishedAt: -1, _id: -1 })
+    .limit(Math.min(Math.max(Number(limit) || 100, 1), 500))
     .toArray();
-  return posts.map(toPublicPost);
+  return posts.map(toBlogListItem);
 }
 
 export const getPublishedBlogPost = cache(async (slug) => {

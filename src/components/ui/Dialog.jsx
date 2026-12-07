@@ -6,10 +6,10 @@ import { X } from "lucide-react";
 export default function Dialog({
   open,
   onClose,
-  title,
-  description,
+  title = null,
+  description = null,
   children,
-  footer,
+  footer = null,
   tone = "default",
 }) {
   const dialogRef = useRef(null);

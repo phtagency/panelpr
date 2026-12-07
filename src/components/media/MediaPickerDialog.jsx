@@ -1,16 +1,16 @@
 "use client";
 
-import Image from "next/image";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Image as ImageIcon, Search, Upload } from "lucide-react";
 import Alert from "@/components/ui/Alert";
 import Button from "@/components/ui/Button";
+import CloudinaryImage from "@/components/CloudinaryImage";
 import Dialog from "@/components/ui/Dialog";
 import EmptyState from "@/components/ui/EmptyState";
 import Field from "@/components/ui/Field";
 import Skeleton from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
-import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, buildDeliveryUrl, formatBytes } from "@/lib/cloudinary/shared";
+import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, formatBytes } from "@/lib/cloudinary/shared";
 import { uploadImageFile, validateImageFile } from "@/lib/media/upload";
 
 export default function MediaPickerDialog({
@@ -224,12 +224,14 @@ export default function MediaPickerDialog({
                           }`}
                         >
                           <span className="block aspect-[4/3] bg-panel-raised">
-                            <Image
-                              src={buildDeliveryUrl(asset.url, { width: 320 })}
+                            <CloudinaryImage
+                              src={asset.url}
                               alt={asset.alt || "Library image"}
                               width={320}
                               height={240}
-                              unoptimized
+                              aspect={4 / 3}
+                              widths={[200, 320, 480]}
+                              sizes="(min-width: 640px) 22vw, 30vw"
                               className="h-full w-full object-cover"
                             />
                           </span>

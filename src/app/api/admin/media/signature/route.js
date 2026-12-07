@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getRequestAdmin } from "@/lib/admin/request";
+import { getRequestAdminVerified } from "@/lib/admin/request";
 import {
   createUploadSignature,
   getCloudinaryConfigurationIssue,
@@ -13,7 +13,7 @@ function jsonResponse(body, status = 200) {
 }
 
 export async function GET() {
-  const admin = await getRequestAdmin();
+  const admin = await getRequestAdminVerified();
   if (!admin) {
     return jsonResponse({ error: "Please sign in to continue." }, 401);
   }

@@ -30,12 +30,16 @@ async function MediaData() {
   if (!user) return null;
 
   const issue = getCloudinaryConfigurationIssue();
-  const assets =
-    issue || !hasMongoConfiguration() ? [] : await listMediaAssets({ limit: 100 });
+  const page =
+    issue || !hasMongoConfiguration()
+      ? { assets: [], hasMore: false, nextCursor: null }
+      : await listMediaAssets({ limit: 24 });
 
   return (
     <MediaLibrary
-      initialAssets={assets}
+      initialAssets={page.assets}
+      initialHasMore={page.hasMore}
+      initialNextCursor={page.nextCursor}
       configured={!issue}
       issue={issue ?? ""}
     />

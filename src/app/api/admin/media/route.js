@@ -8,7 +8,7 @@ import {
   saveMediaAsset,
   validateMediaInput,
 } from "@/lib/admin/media";
-import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
+import { getRequestAdmin, getRequestAdminVerified, isSameOriginRequest } from "@/lib/admin/request";
 import {
   destroyCloudinaryAsset,
   getCloudinaryConfigurationIssue,
@@ -25,8 +25,8 @@ function recordMediaMetric(operation, outcome) {
   metric("admin.media.operations", 1, { operation, outcome });
 }
 
-async function getAuthorizedAdmin() {
-  const admin = await getRequestAdmin();
+async function getAuthorizedAdmin({ verified = false } = {}) {
+  const admin = verified ? await getRequestAdminVerified() : await getRequestAdmin();
   if (!admin) return { problem: jsonResponse({ error: "Please sign in to continue." }, 401) };
   if (admin.role !== "admin" && admin.role !== "editor") {
     return { problem: jsonResponse({ error: "Dashboard access is required." }, 403) };
@@ -53,9 +53,11 @@ export async function GET(request) {
       return jsonResponse({ error: "The requested page size is invalid." }, 400);
     }
 
-    const assets = issue ? [] : await listMediaAssets({ limit, query });
+    const assets = issue
+      ? { assets: [], hasMore: false, nextCursor: null }
+      : await listMediaAssets({ limit, query, cursor: searchParams.get("cursor") });
     recordMediaMetric("list", "success");
-    return jsonResponse({ assets, configured: !issue, issue });
+    return jsonResponse({ ...assets, configured: !issue, issue });
   } catch {
     console.error("Media library could not be loaded from MongoDB.");
     recordMediaMetric("list", "error");
@@ -72,7 +74,7 @@ export async function POST(request) {
     return jsonResponse({ error: "Request origin is not allowed." }, 403);
   }
 
-  const { admin, problem } = await getAuthorizedAdmin();
+  const { admin, problem } = await getAuthorizedAdmin({ verified: true });
   if (problem) {
     recordMediaMetric("writes", "denied");
     return problem;
@@ -124,7 +126,7 @@ export async function DELETE(request) {
     return jsonResponse({ error: "Request origin is not allowed." }, 403);
   }
 
-  const { admin, problem } = await getAuthorizedAdmin();
+  const { admin, problem } = await getAuthorizedAdmin({ verified: true });
   if (problem) {
     recordMediaMetric("deletes", "denied");
     return problem;

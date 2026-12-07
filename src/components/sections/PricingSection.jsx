@@ -20,7 +20,7 @@ function PricingCard({ plan, recommended, guaranteeLabel }) {
       <p className="mb-5 text-sm leading-snug text-muted">{plan.description}</p>
       <p className="flex items-baseline">
         <span
-          className={`font-display text-[56px] leading-none font-extrabold tracking-[-0.04em] ${
+          className={`font-display text-[56px] leading-[1.1] font-extrabold tracking-[-0.04em] tabular-nums ${
             recommended ? "text-brand" : "text-ink"
           }`}
         >

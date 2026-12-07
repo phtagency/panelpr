@@ -26,6 +26,7 @@ export function formatRelativeTime(value) {
   if (Number.isNaN(target)) return "never";
 
   const diff = target - Date.now();
+  /** @type {Array<[Intl.RelativeTimeFormatUnit, number]>} */
   const units = [
     ["year", 365 * dayMs],
     ["month", 30 * dayMs],
@@ -50,6 +51,16 @@ export function daysSince(value) {
   const target = new Date(value).getTime();
   if (Number.isNaN(target)) return null;
   return Math.floor((Date.now() - target) / dayMs);
+}
+
+/**
+ * ISO timestamp for "N days ago". Kept in a plain module so components can use
+ * it without calling an impure date API directly during render.
+ */
+export function isoDaysAgo(days) {
+  const amount = Number(days);
+  if (!Number.isFinite(amount)) return new Date(0).toISOString();
+  return new Date(Date.now() - amount * dayMs).toISOString();
 }
 
 export function initialsFor(name, email) {

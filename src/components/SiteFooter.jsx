@@ -10,6 +10,7 @@ import { bookingUrl } from "@/lib/site-content";
 const links = [
   ["Home", "/"],
   ["Blog", "/blog"],
+  ["Panel Check", "/check-knowledge-panel"],
   ["Services", "/google-knowledge-panel-service/"],
   ["Founder", "/shovon-ahmed/"],
   ["Pricing", "/#pricing"],
@@ -40,7 +41,7 @@ function SiteFooterContent({ settings }) {
               </span>
             </Link>
             <span className="text-sm text-muted">
-              © 2026 Panel PR Ltd. Founded 2024 by Shovon Ahmed.
+              © {settings.siteName} Ltd. Founded 2024 by Shovon Ahmed.
             </span>
           </div>
           <nav aria-label="Footer navigation" className="flex gap-5">

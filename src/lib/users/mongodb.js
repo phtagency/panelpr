@@ -1,10 +1,10 @@
 import "server-only";
+import { ObjectId } from "mongodb";
 import { getMongoDb } from "@/lib/mongodb";
 import { isGoogleIdentity } from "@/lib/firebase/identity";
 
 let userIndexesPromise;
 const allowedRoles = new Set(["user", "editor", "admin"]);
-
 // sessionVersion is incremented whenever a user's authorization state changes
 // (role assignment/revocation, deactivation). Bumping it invalidates all cached
 // admin sessions for that user, enabling near-instant force revocation without
@@ -34,6 +34,12 @@ async function getUsersCollection() {
         {
           key: { lastLoginAt: -1, createdAt: -1 },
           name: "users_by_recent_login",
+        },
+        {
+          // Cursor pagination sorts on (lastLoginAt, _id) and seeks with the
+          // same tuple, so the index has to match that ordering exactly.
+          key: { lastLoginAt: -1, _id: -1 },
+          name: "users_by_login_cursor",
         },
       ])
       .catch((error) => {
@@ -71,6 +77,9 @@ function toUserProfile(user) {
     emailVerified: user.emailVerified === true,
     provider: user.provider,
     role: allowedRoles.has(user.role) ? user.role : "user",
+    sessionVersion: Number.isFinite(user[SESSION_VERSION_FIELD])
+      ? user[SESSION_VERSION_FIELD]
+      : 0,
     createdAt: user.createdAt ?? null,
     lastLoginAt: user.lastLoginAt ?? null,
     roleAssignedAt: user.roleAssignedAt ?? null,
@@ -110,7 +119,6 @@ export async function registerGoogleUser(identity, { legacyAdmin = false } = {})
     provider: "google.com",
     updatedAt: now,
     lastLoginAt: now,
-    [SESSION_VERSION_FIELD]: 0,
   };
   await collection.updateOne(
     { firebaseUid },
@@ -140,25 +148,24 @@ export async function listUsers(limit = 50, cursor = null) {
   const collection = await getUsersCollection();
   const query = {};
 
-  if (cursor) {
-    try {
-      const { lastLoginAt, firebaseUid } = JSON.parse(
-        Buffer.from(cursor, "base64url").toString("utf-8"),
-      );
-      // Cursor-based pagination: find rows strictly after the cursor point
-      // using the (lastLoginAt, firebaseUid) sort tuple. This avoids
-      // skip-based pagination which can duplicate or skip rows when users
-      // sign in between pages.
-      query.$or = [
-        { lastLoginAt: { $lt: new Date(lastLoginAt) } },
-        {
-          lastLoginAt: new Date(lastLoginAt),
-          firebaseUid: { $lt: firebaseUid },
-        },
-      ];
-    } catch {
-      // Invalid cursor: start from the beginning.
-    }
+  const parsedCursor = decodeUserCursor(cursor);
+  if (parsedCursor) {
+    // Keyset pagination on the exact tuple we sort by — (lastLoginAt, _id) —
+    // so rows never duplicate or disappear while people sign in between pages.
+    query.$or = parsedCursor.lastLoginAt
+      ? [
+          { lastLoginAt: { $lt: parsedCursor.lastLoginAt } },
+          {
+            lastLoginAt: parsedCursor.lastLoginAt,
+            _id: { $lt: parsedCursor.id },
+          },
+        ]
+      : [
+          // Rows that never signed in (null lastLoginAt) sort first, followed
+          // by every dated row.
+          { lastLoginAt: null, _id: { $lt: parsedCursor.id } },
+          { lastLoginAt: { $type: "date" } },
+        ];
   }
 
   const records = await collection
@@ -171,6 +178,7 @@ export async function listUsers(limit = 50, cursor = null) {
         emailVerified: 1,
         provider: 1,
         role: 1,
+        sessionVersion: 1,
         createdAt: 1,
         lastLoginAt: 1,
       },
@@ -180,22 +188,46 @@ export async function listUsers(limit = 50, cursor = null) {
     .toArray();
 
   const users = records.slice(0, limit);
+  const hasMore = records.length > limit;
   let nextCursor = null;
-  if (records.length > limit) {
+
+  if (hasMore) {
     const last = users[users.length - 1];
-    nextCursor = Buffer.from(
-      JSON.stringify({
-        lastLoginAt: last.lastLoginAt,
-        firebaseUid: last.uid,
-      }),
-    ).toString("base64url");
+    nextCursor = encodeUserCursor({
+      lastLoginAt: last.lastLoginAt ?? null,
+      id: last._id,
+    });
   }
 
   return {
     users: users.map(toUserProfile),
-    hasMore: records.length > limit,
+    hasMore,
     nextCursor,
   };
+}
+
+function encodeUserCursor({ lastLoginAt, id }) {
+  return Buffer.from(
+    JSON.stringify({
+      lastLoginAt: lastLoginAt ? new Date(lastLoginAt).toISOString() : null,
+      id: id.toString(),
+    }),
+  ).toString("base64url");
+}
+
+function decodeUserCursor(cursor) {
+  if (typeof cursor !== "string" || !cursor) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf-8"));
+    if (typeof parsed?.id !== "string" || !ObjectId.isValid(parsed.id)) return null;
+    const lastLoginAt = parsed.lastLoginAt ? new Date(parsed.lastLoginAt) : null;
+    if (lastLoginAt && Number.isNaN(lastLoginAt.getTime())) return null;
+    return { lastLoginAt, id: new ObjectId(parsed.id) };
+  } catch {
+    // Invalid or tampered cursor: fall back to the first page.
+    return null;
+  }
 }
 
 export async function assignUserRole(firebaseUid, role) {
@@ -231,15 +263,6 @@ export async function assignUserRole(firebaseUid, role) {
   return {
     user: toUserProfile(await collection.findOne({ firebaseUid })),
   };
-}
-
-export async function getUserSessionVersion(firebaseUid) {
-  if (typeof firebaseUid !== "string" || !firebaseUid) return null;
-  const user = await (await getUsersCollection()).findOne(
-    { firebaseUid },
-    { projection: { [SESSION_VERSION_FIELD]: 1 } },
-  );
-  return user?.[SESSION_VERSION_FIELD] ?? null;
 }
 
 export async function bumpSessionVersion(firebaseUid) {

@@ -6,6 +6,7 @@ import { getAdminSession } from "@/lib/admin/session";
 import { hasMongoConfiguration } from "@/lib/mongodb";
 import { listUsers } from "@/lib/users/mongodb";
 import UsersTable from "./UsersTable";
+import { isoDaysAgo } from "@/lib/format";
 
 export const metadata = { title: "Users" };
 
@@ -41,15 +42,16 @@ async function UsersData() {
   }
 
   const initial = hasMongoConfiguration()
-    ? await listUsers(50, 0)
-    : { users: [], hasMore: false, nextSkip: 0 };
+    ? await listUsers(50, null)
+    : { users: [], hasMore: false, nextCursor: null };
 
   return (
     <UsersTable
       initialUsers={initial.users}
       initialHasMore={initial.hasMore}
-      initialNextSkip={initial.nextSkip}
+      initialNextCursor={initial.nextCursor}
       currentUid={user.uid}
+      pendingWindowStart={isoDaysAgo(14)}
     />
   );
 }

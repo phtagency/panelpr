@@ -18,15 +18,22 @@ export default function AuthProvider({ children, initialUser = null }) {
 
       if (!response.ok) {
         const roleRequired = payload.code === "ROLE_REQUIRED";
+        const fallback =
+          response.status === 429
+            ? "Too many sign-in attempts. Wait a minute and try again."
+            : response.status === 401
+              ? "Your Google sign-in expired. Please try again."
+              : "We couldn't complete sign-in. Please try again later.";
+
         return {
           success: false,
           status: response.status,
           code: payload.code,
           error: roleRequired
             ? "Your account needs dashboard access before you can continue."
-            : response.status === 401
-              ? "Your Google sign-in expired. Please try again."
-              : "We couldn't complete sign-in. Please try again later.",
+            : // Surface the server's specific message (rate limiting, missing
+              // configuration, database unavailable) instead of hiding it.
+              (typeof payload.error === "string" && payload.error) || fallback,
         };
       }
 

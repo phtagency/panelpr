@@ -1,7 +1,7 @@
 import { metric } from "@vercel/functions";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { getRequestAdmin, isSameOriginRequest } from "@/lib/admin/request";
+import { getRequestAdmin, getRequestAdminVerified, isSameOriginRequest } from "@/lib/admin/request";
 import {
   getStoredSiteSettings,
   validateSiteSettings,
@@ -56,7 +56,9 @@ export async function PUT(request) {
   }
 
   try {
-    const admin = await getRequestAdmin();
+    // Strict verification: a revoked session or demoted role cannot save site
+    // content, even from a cached read-path session.
+    const admin = await getRequestAdminVerified();
     if (!admin || admin.role !== "admin") {
       recordSettingsMetric("writes", "denied", startedAt);
       return jsonResponse({ error: "Administrator access is required." }, admin ? 403 : 401);

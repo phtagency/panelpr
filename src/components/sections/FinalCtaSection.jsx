@@ -8,7 +8,7 @@ export default function FinalCtaSection({
     <section className="pb-0 pt-0">
       <div className="mx-auto max-w-[1200px] px-6">
         <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-brand-dark via-brand to-brand-light px-8 py-20 text-center text-white before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_30%_50%,rgb(255_255_255_/_0.1)_0%,transparent_60%)] before:content-[''] max-sm:py-14">
-          <h2 className="relative mx-auto mb-4 max-w-[14em] font-display text-[clamp(2.125rem,5vw,3.5rem)] leading-tight font-extrabold">
+          <h2 className="relative mx-auto mb-4 max-w-[14em] text-balance font-display text-[clamp(2.125rem,5vw,3.5rem)] leading-[1.15] font-extrabold">
             {content.title}
           </h2>
           <p className="relative mb-8 text-lg text-white/85">

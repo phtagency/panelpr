@@ -138,8 +138,13 @@ export async function saveMediaAsset(asset, user) {
   return toMediaAsset(document);
 }
 
-export async function listMediaAssets({ limit = 60, query = "" } = {}) {
+export async function listMediaAssets({
+  limit = 60,
+  query = "",
+  cursor = null,
+} = {}) {
   const collection = await getMediaCollection();
+  const pageSize = Math.min(Math.max(Number(limit) || 60, 1), 100);
   const filter = {};
 
   if (typeof query === "string" && query.trim()) {
@@ -154,13 +159,56 @@ export async function listMediaAssets({ limit = 60, query = "" } = {}) {
     ];
   }
 
+  const parsedCursor = decodeMediaCursor(cursor);
+  if (parsedCursor) {
+    filter.$and = [
+      {
+        $or: [
+          { createdAt: { $lt: parsedCursor.createdAt } },
+          { createdAt: parsedCursor.createdAt, _id: { $lt: parsedCursor.id } },
+        ],
+      },
+    ];
+  }
+
   const documents = await collection
     .find(filter)
-    .sort({ createdAt: -1 })
-    .limit(Math.min(Math.max(Number(limit) || 60, 1), 200))
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(pageSize + 1)
     .toArray();
 
-  return documents.map(toMediaAsset);
+  const assets = documents.slice(0, pageSize);
+  const hasMore = documents.length > pageSize;
+  const last = assets[assets.length - 1];
+
+  return {
+    assets: assets.map(toMediaAsset),
+    hasMore,
+    nextCursor:
+      hasMore && last
+        ? Buffer.from(
+            JSON.stringify({
+              createdAt: last.createdAt ? new Date(last.createdAt).toISOString() : null,
+              id: last._id.toString(),
+            }),
+          ).toString("base64url")
+        : null,
+  };
+}
+
+function decodeMediaCursor(cursor) {
+  if (typeof cursor !== "string" || !cursor) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf-8"));
+    if (typeof parsed?.id !== "string" || !ObjectId.isValid(parsed.id)) return null;
+    if (!parsed.createdAt) return null;
+    const createdAt = new Date(parsed.createdAt);
+    if (Number.isNaN(createdAt.getTime())) return null;
+    return { createdAt, id: new ObjectId(parsed.id) };
+  } catch {
+    return null;
+  }
 }
 
 export function canDeleteMediaAsset(user, asset) {

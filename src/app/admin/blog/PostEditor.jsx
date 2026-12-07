@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, ExternalLink, Image as ImageIcon, PenLine, Save, Send, Trash } from "lucide-react";
 import ArticleBody from "@/components/ArticleBody";
+import CloudinaryImage from "@/components/CloudinaryImage";
 import MediaPickerDialog from "@/components/media/MediaPickerDialog";
 import Alert from "@/components/ui/Alert";
 import Badge from "@/components/ui/Badge";
@@ -14,7 +14,6 @@ import Dialog from "@/components/ui/Dialog";
 import Field from "@/components/ui/Field";
 import SaveBar from "@/components/ui/SaveBar";
 import { useToast } from "@/components/ui/Toast";
-import { buildDeliveryUrl } from "@/lib/cloudinary/shared";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import RichTextEditor from "./RichTextEditor";
 
@@ -58,6 +57,7 @@ export default function PostEditor({ initialPost = null, postId = null }) {
   const [updatedAt, setUpdatedAt] = useState(initialPost?.updatedAt ?? null);
   const [previousSlugs, setPreviousSlugs] = useState(initialPost?.previousSlugs ?? []);
   const [savingStatus, setSavingStatus] = useState(null);
+  const [autosavedAt, setAutosavedAt] = useState(null);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
@@ -105,18 +105,20 @@ export default function PostEditor({ initialPost = null, postId = null }) {
     setCoverOpen(false);
   }
 
-  async function save(nextStatus) {
+  async function save(nextStatus, { silent = false } = {}) {
     if (!canSave) {
-      setError("Add a title, an excerpt and some article content before saving.");
+      if (!silent) {
+        setError("Add a title, an excerpt and some article content before saving.");
+      }
       return false;
     }
     if (slugError) {
-      setError(slugError);
+      if (!silent) setError(slugError);
       return false;
     }
 
     setSavingStatus(nextStatus);
-    setError("");
+    if (!silent) setError("");
 
     try {
       const response = await fetch("/api/admin/blog", {
@@ -164,17 +166,26 @@ export default function PostEditor({ initialPost = null, postId = null }) {
         router.replace(`/admin/blog/${saved.id}`, { scroll: false });
       }
 
-      toast.success(
-        nextStatus === "published" ? "Post published." : "Draft saved.",
-      );
+      if (silent) {
+        setAutosavedAt(saved.updatedAt ?? new Date().toISOString());
+      } else {
+        setAutosavedAt(null);
+        toast.success(
+          nextStatus === "published" ? "Post published." : "Draft saved.",
+        );
+      }
       return true;
     } catch (saveError) {
       const message =
         saveError instanceof Error && saveError.message
           ? saveError.message
           : "The post could not be saved. Please try again.";
-      setError(message);
-      toast.error(message);
+      // A silent autosave must never replace the visible error state with a
+      // toast the author cannot connect to an action.
+      if (!silent) {
+        setError(message);
+        toast.error(message);
+      }
       return false;
     } finally {
       setSavingStatus(null);
@@ -185,6 +196,37 @@ export default function PostEditor({ initialPost = null, postId = null }) {
     const saved = await save("published");
     if (saved) setPublishOpen(false);
   }
+
+  // Keeps the global ⌘S / ⌘↵ listener stable across renders instead of
+  // re-registering it on every keystroke.
+  const shortcutRef = useRef({
+    save,
+    saving: false,
+    openPublish: () => setPublishOpen(true),
+    autosave: () => {},
+  });
+
+  useEffect(() => {
+    shortcutRef.current = {
+      save,
+      saving: Boolean(savingStatus),
+      openPublish: () => setPublishOpen(true),
+      autosave: () => save(status, { silent: true }),
+    };
+  });
+
+  // Idle autosave: only for posts that already exist, so a brand-new editor can
+  // never litter the blog with empty drafts. Fires 25s after the last change.
+  useEffect(() => {
+    if (!id || !dirty || savingStatus) return undefined;
+    if (!canSave || slugError) return undefined;
+
+    const timer = setTimeout(() => {
+      shortcutRef.current.autosave();
+    }, 25_000);
+
+    return () => clearTimeout(timer);
+  }, [id, dirty, savingStatus, canSave, slugError, post]);
 
   useEffect(() => {
     if (!dirty) return undefined;
@@ -200,21 +242,22 @@ export default function PostEditor({ initialPost = null, postId = null }) {
     function onKeyDown(event) {
       const meta = event.metaKey || event.ctrlKey;
       if (!meta) return;
+      const latest = shortcutRef.current;
 
       if (event.key.toLowerCase() === "s") {
         event.preventDefault();
-        if (!savingStatus) save("draft");
+        if (!latest.saving) latest.save("draft");
       }
 
       if (event.key === "Enter") {
         event.preventDefault();
-        setPublishOpen(true);
+        latest.openPublish();
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  }, []);
 
   return (
     <div className="max-w-3xl">
@@ -231,7 +274,7 @@ export default function PostEditor({ initialPost = null, postId = null }) {
               {status === "published" ? "Published" : "Draft"}
             </Badge>
           </div>
-          <p className="mt-1.5 text-xs text-muted">
+          <p className="mt-1.5 text-xs text-muted" suppressHydrationWarning>
             {updatedAt
               ? `Last saved ${formatRelativeTime(updatedAt)} (${formatDateTime(updatedAt)})`
               : "Not saved yet"}
@@ -342,12 +385,14 @@ export default function PostEditor({ initialPost = null, postId = null }) {
           {post.imageUrl ? (
             <div className="grid gap-4 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
               <div className="overflow-hidden rounded-control border border-line bg-panel-raised">
-                <Image
-                  src={buildDeliveryUrl(post.imageUrl, { width: 640, height: 360 })}
+                <CloudinaryImage
+                  src={post.imageUrl}
                   alt={post.imageAlt || "Cover image"}
                   width={640}
                   height={360}
-                  unoptimized
+                  aspect={16 / 9}
+                  widths={[320, 480, 640]}
+                  sizes="220px"
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -410,20 +455,29 @@ export default function PostEditor({ initialPost = null, postId = null }) {
                 )}
               </div>
             </div>
-          ) : (
+          ) : null}
+
+          {/* Kept mounted while previewing so the caret, selection and undo
+              history survive a preview round-trip. */}
+          <div className={preview ? "hidden" : undefined}>
             <RichTextEditor
-              key={id ?? "new"}
               initialHtml={post.content}
               onChange={(value) => update("content", value)}
             />
-          )}
+          </div>
         </Card>
       </div>
 
       <SaveBar
         dirty={dirty}
         saving={Boolean(savingStatus)}
-        savedLabel={updatedAt ? `Saved ${formatRelativeTime(updatedAt)}` : "Not saved yet"}
+        savedLabel={
+          autosavedAt
+            ? `Autosaved ${formatRelativeTime(autosavedAt)}`
+            : updatedAt
+              ? `Saved ${formatRelativeTime(updatedAt)}`
+              : "Not saved yet"
+        }
         onSave={() => save("draft")}
         saveLabel="Save draft"
         disabled={!canSave}

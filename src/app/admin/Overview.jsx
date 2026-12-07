@@ -87,7 +87,7 @@ function buildAttentionItems({ metrics, site, settings, role }) {
   return items;
 }
 
-export default function Overview({ user, metrics, site, settings }) {
+export default function Overview({ user, metrics, site, settings, status = [] }) {
   const attention = buildAttentionItems({
     metrics,
     site,
@@ -135,13 +135,22 @@ export default function Overview({ user, metrics, site, settings }) {
           icon={PenLine}
           tone={metrics.staleDraft ? "warning" : "brand"}
         />
-        <MetricCard
-          label="People"
-          value={metrics.users}
-          hint={`${metrics.pendingRequests} awaiting access`}
-          icon={UsersRound}
-          tone={metrics.pendingRequests ? "warning" : "brand"}
-        />
+        {user.role === "admin" ? (
+          <MetricCard
+            label="People"
+            value={metrics.users ?? 0}
+            hint={`${metrics.pendingRequests ?? 0} awaiting access`}
+            icon={UsersRound}
+            tone={metrics.pendingRequests ? "warning" : "brand"}
+          />
+        ) : (
+          <MetricCard
+            label="Your role"
+            value={user.role === "editor" ? "Editor" : "Admin"}
+            hint="Blog access is scoped to your posts"
+            icon={UsersRound}
+          />
+        )}
         <MetricCard
           label="Site content"
           value={site.updatedAt ? formatRelativeTime(site.updatedAt) : "Never"}
@@ -242,6 +251,49 @@ export default function Overview({ user, metrics, site, settings }) {
           </p>
         </Card>
       </div>
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-bold">System status</h2>
+            <p className="mt-1 text-xs text-muted">
+              Deployment health for this environment.
+            </p>
+          </div>
+          <Badge
+            tone={status.every((item) => item.ok) ? "success" : "warning"}
+          >
+            {status.every((item) => item.ok) ? "All systems ready" : "Needs attention"}
+          </Badge>
+        </div>
+
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+          {status.map((item) => (
+            <li
+              key={item.id}
+              className="flex items-start gap-3 rounded-control border border-line bg-panel-raised px-3 py-2.5"
+            >
+              <span
+                aria-hidden="true"
+                className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                  item.ok ? "bg-success" : "bg-warning"
+                }`}
+              />
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-ink">{item.label}</span>
+                  <Badge tone={item.tone ?? (item.ok ? "success" : "warning")}>
+                    {item.ok ? "Ready" : "Missing config"}
+                  </Badge>
+                </span>
+                <span className="mt-1 block text-xs leading-relaxed text-muted">
+                  {item.detail}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       <Card>
         <h2 className="font-display text-lg font-bold">Shortcuts</h2>

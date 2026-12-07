@@ -17,8 +17,8 @@ export default function LinkButton({
   return (
     <a
       href={href}
-      className={`inline-flex items-center justify-center gap-2 rounded-full px-7 py-[15px] text-[15px] leading-none font-semibold transition-all duration-200 ${
-        small ? "px-[22px] py-[11px] text-sm" : ""
+      className={`inline-flex items-center justify-center gap-2 rounded-full px-7 py-[14px] text-center text-[15px] leading-[1.15] font-semibold transition-all duration-200 ${
+        small ? "px-[22px] py-[10px] text-sm" : ""
       } ${variants[variant]} ${className}`}
       {...props}
     >

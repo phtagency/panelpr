@@ -6,6 +6,9 @@ import {
   DEFAULT_SITE_SETTINGS,
   getStoredSiteSettingsWithMeta,
 } from "@/lib/admin/site-settings";
+import { getAdminAuthConfigurationIssue } from "@/lib/firebase/admin";
+import { getCloudinaryConfigurationIssue } from "@/lib/cloudinary/config";
+import { isDistributedRateLimitConfigured } from "@/lib/admin/rate-limit";
 import { hasMongoConfiguration } from "@/lib/mongodb";
 import Overview from "./Overview";
 
@@ -48,8 +51,50 @@ async function DashboardOverview() {
         }),
   ]);
 
+  // Operational health, so an administrator can see a misconfigured deployment
+  // from the dashboard instead of discovering it from a failed sign-in.
+  const authIssue = getAdminAuthConfigurationIssue();
+  const cloudinaryIssue = getCloudinaryConfigurationIssue();
+  const status = [
+    {
+      id: "auth",
+      label: "Sign-in (Firebase)",
+      ok: !authIssue,
+      detail: authIssue ?? "Verified Google sign-in is active.",
+    },
+    {
+      id: "database",
+      label: "Database (MongoDB)",
+      ok: hasMongoConfiguration(),
+      detail: hasMongoConfiguration()
+        ? "Connected to the content database."
+        : "MONGODB_URI or MONGODB_DATABASE_NAME is missing.",
+    },
+    {
+      id: "media",
+      label: "Media (Cloudinary)",
+      ok: !cloudinaryIssue,
+      detail: cloudinaryIssue ?? "Uploads and delivery are enabled.",
+    },
+    {
+      id: "ratelimit",
+      label: "Sign-in rate limiting",
+      ok: true,
+      tone: isDistributedRateLimitConfigured() ? "success" : "neutral",
+      detail: isDistributedRateLimitConfigured()
+        ? "Counters are shared across every server instance."
+        : "Per-instance counters. Add Upstash or Vercel KV credentials to share them.",
+    },
+  ];
+
   return (
-    <Overview user={user} metrics={metrics} site={site} settings={site.settings} />
+    <Overview
+      user={user}
+      metrics={metrics}
+      site={site}
+      settings={site.settings}
+      status={status}
+    />
   );
 }
 

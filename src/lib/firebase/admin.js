@@ -1,10 +1,7 @@
 import "server-only";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { bindAdminIdentity } from "@/lib/admin/mongodb";
-import {
-  getUserByFirebaseUid,
-  getUserSessionVersion,
-} from "@/lib/users/mongodb";
+import { getUserByFirebaseUid } from "@/lib/users/mongodb";
 import { isGoogleIdentity } from "@/lib/firebase/identity";
 
 export { isGoogleIdentity };
@@ -12,64 +9,124 @@ export { isGoogleIdentity };
 export const ADMIN_SESSION_COOKIE = "__panelpr_admin_session";
 export const ADMIN_SESSION_DURATION_MS = 5 * 24 * 60 * 60 * 1000;
 
-// In-memory revocation cache (per server instance).
-// Maps a session cookie to the verified user plus the sessionVersion that was
-// current at cache time. Read paths (page renders, GET API calls) trust the
-// cache for up to REVOCATION_CACHE_TTL_MS, avoiding both the Firebase
-// verifySessionCookie round-trip and the MongoDB user lookup. Write paths and
-// force-revocation bypass or invalidate the cache.
-// TTL: 60 seconds — a revoked session can remain usable on read paths for at
-// most this long. Write paths always re-verify with Firebase.
-const REVOCATION_CACHE_TTL_MS = 60_000;
+// In-memory authorization cache (per server instance).
+//
+// Two tiers:
+//   1. Firebase identity — the result of verifySessionCookie, kept for
+//      IDENTITY_CACHE_TTL_MS and bounded by the 5-day session cookie itself.
+//   2. Authorization — the MongoDB user document (role + sessionVersion) is
+//      re-read every SESSION_CACHE_TTL_MS, so a role change, a force revocation
+//      or a deleted user takes effect within 15s on every instance instead of
+//      the 60s the previous single-tier cache allowed.
+//
+// Write paths use verifyAdminSessionCookie(), which always re-verifies with
+// Firebase (checkRevoked = true) and refreshes both tiers.
+const IDENTITY_CACHE_TTL_MS = 10 * 60_000;
+const SESSION_CACHE_TTL_MS = 15_000;
 
-const sessionCacheByCookie = new Map();
-const sessionCacheByUser = new Map();
+const identityCache = new Map(); // cookie -> { identity, expiry }
+const sessionCache = new Map(); // cookie -> { user, sessionVersion, expiry }
+const cookiesByUser = new Map(); // firebaseUid -> Set<cookie>
 
-function pruneExpiredCacheEntries() {
+function readEntry(map, key) {
+  const entry = map.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiry) {
+    map.delete(key);
+    return null;
+  }
+  return entry;
+}
+
+function pruneExpiredEntries(map) {
   const now = Date.now();
-  for (const [cookie, entry] of sessionCacheByCookie) {
-    if (now > entry.expiry) {
-      sessionCacheByCookie.delete(cookie);
-      const userCookies = sessionCacheByUser.get(entry.user.uid);
-      if (userCookies) {
-        userCookies.delete(cookie);
-        if (userCookies.size === 0) {
-          sessionCacheByUser.delete(entry.user.uid);
-        }
-      }
-    }
+  for (const [key, entry] of map) {
+    if (now > entry.expiry) map.delete(key);
   }
 }
 
-function getCachedSession(cookie) {
-  pruneExpiredCacheEntries();
-  return sessionCacheByCookie.get(cookie);
+function dropCookie(sessionCookie) {
+  const session = sessionCache.get(sessionCookie);
+  sessionCache.delete(sessionCookie);
+  identityCache.delete(sessionCookie);
+
+  const uid = session?.user?.uid;
+  if (!uid) return;
+  const cookies = cookiesByUser.get(uid);
+  if (!cookies) return;
+  cookies.delete(sessionCookie);
+  if (cookies.size === 0) cookiesByUser.delete(uid);
 }
 
-function setCachedSession(cookie, user, sessionVersion) {
-  const expiry = Date.now() + REVOCATION_CACHE_TTL_MS;
-  const entry = { user, sessionVersion, expiry };
-  sessionCacheByCookie.set(cookie, entry);
-  let userCookies = sessionCacheByUser.get(user.uid);
-  if (!userCookies) {
-    userCookies = new Set();
-    sessionCacheByUser.set(user.uid, userCookies);
-  }
-  userCookies.add(cookie);
+function storeIdentity(sessionCookie, identity) {
+  identityCache.set(sessionCookie, {
+    identity,
+    expiry: Date.now() + IDENTITY_CACHE_TTL_MS,
+  });
 }
 
-function invalidateCachedSessionsForUser(firebaseUid) {
-  const userCookies = sessionCacheByUser.get(firebaseUid);
-  if (!userCookies) return;
-  for (const cookie of userCookies) {
-    sessionCacheByCookie.delete(cookie);
+function storeSession(sessionCookie, session) {
+  if (sessionCache.size > 2_000) pruneExpiredEntries(sessionCache);
+  sessionCache.set(sessionCookie, {
+    ...session,
+    expiry: Date.now() + SESSION_CACHE_TTL_MS,
+  });
+
+  let cookies = cookiesByUser.get(session.user.uid);
+  if (!cookies) {
+    cookies = new Set();
+    cookiesByUser.set(session.user.uid, cookies);
   }
-  sessionCacheByUser.delete(firebaseUid);
+  cookies.add(sessionCookie);
+}
+
+/** Drops every cached session belonging to one Firebase user. */
+export function invalidateCachedSessionsForUser(firebaseUid) {
+  const cookies = cookiesByUser.get(firebaseUid);
+  if (!cookies) return;
+  for (const sessionCookie of cookies) {
+    sessionCache.delete(sessionCookie);
+    identityCache.delete(sessionCookie);
+  }
+  cookiesByUser.delete(firebaseUid);
+}
+
+/** Drops the cached state for a single cookie (used on sign-out). */
+export function invalidateCachedSession(sessionCookie) {
+  if (sessionCookie) dropCookie(sessionCookie);
 }
 
 export function clearAdminSessionCache() {
-  sessionCacheByCookie.clear();
-  sessionCacheByUser.clear();
+  identityCache.clear();
+  sessionCache.clear();
+  cookiesByUser.clear();
+}
+
+function toSessionUser(user) {
+  return {
+    uid: user.uid,
+    email: user.email,
+    name: user.name,
+    photoUrl: user.photoUrl,
+    role: user.role,
+  };
+}
+
+/**
+ * Re-reads the MongoDB user document (the live authorization source) and
+ * confirms the Firebase identity still matches it.
+ */
+async function authorizeIdentity(identity) {
+  const user = await getUserByFirebaseUid(identity.uid);
+  if (
+    !isGoogleIdentity(identity) ||
+    !user ||
+    user.email?.toLowerCase() !== identity.email.toLowerCase() ||
+    (user.role !== "admin" && user.role !== "editor")
+  ) {
+    return null;
+  }
+  return { user, sessionVersion: user.sessionVersion ?? null };
 }
 
 // Load Firebase Admin Auth only when a session needs to be verified.
@@ -175,15 +232,6 @@ export async function bindAuthorizedAdmin(identity) {
   return bindAdminIdentity(identity);
 }
 
-export async function isAuthorizedAdmin(identity) {
-  if (!isGoogleIdentity(identity)) return false;
-  const user = await getUserByFirebaseUid(identity.uid);
-  return Boolean(
-    user?.email?.toLowerCase() === identity.email.toLowerCase() &&
-      (user.role === "admin" || user.role === "editor"),
-  );
-}
-
 export function isInvalidFirebaseCredentialError(error) {
   return (
     typeof error === "object" &&
@@ -194,6 +242,13 @@ export function isInvalidFirebaseCredentialError(error) {
   );
 }
 
+/**
+ * Strict session verification.
+ *
+ * Always calls Firebase with `checkRevoked = true` and re-reads the MongoDB user
+ * document. Used by every mutating route, so a revoked session or a demoted
+ * role cannot write. Also refreshes both cache tiers.
+ */
 export async function verifyAdminSessionCookie(sessionCookie) {
   if (!sessionCookie) return null;
 
@@ -202,77 +257,63 @@ export async function verifyAdminSessionCookie(sessionCookie) {
     const auth = await getFirebaseAdminAuth();
     identity = await auth.verifySessionCookie(sessionCookie, true);
   } catch (error) {
-    if (isInvalidFirebaseCredentialError(error)) return null;
+    if (isInvalidFirebaseCredentialError(error)) {
+      invalidateCachedSession(sessionCookie);
+      return null;
+    }
     throw error;
   }
 
-  const user = await getUserByFirebaseUid(identity.uid);
-  if (
-    !isGoogleIdentity(identity) ||
-    user?.email?.toLowerCase() !== identity.email.toLowerCase() ||
-    (user.role !== "admin" && user.role !== "editor")
-  ) {
+  const session = await authorizeIdentity(identity);
+  if (!session) {
+    invalidateCachedSession(sessionCookie);
     return null;
   }
 
-  return {
-    uid: identity.uid,
-    email: user.email,
-    name: user.name,
-    photoUrl: user.photoUrl,
-    role: user.role,
-  };
+  storeIdentity(sessionCookie, identity);
+  storeSession(sessionCookie, session);
+  return toSessionUser(session.user);
 }
 
 /**
  * Fast session verification for read paths (page renders, GET API calls).
  *
- * Trusts the in-memory revocation cache for up to REVOCATION_CACHE_TTL_MS,
- * avoiding both the Firebase verifySessionCookie round-trip and the MongoDB
- * user lookup on cache hits. On a cache miss, verifies with Firebase
- * (checkRevoked=false — signature/expiry are still validated, revocation is
- * not) and looks the user up in MongoDB, then populates the cache.
+ * Tier 1 (Firebase identity) is reused for up to IDENTITY_CACHE_TTL_MS. The
+ * MongoDB user document — the live authorization source — is re-read whenever
+ * the 15s authorization entry expires, so role changes and forces revocations
+ * land quickly on every instance without a Firebase round-trip per request.
  *
- * A revoked session can remain usable on read paths for at most one TTL
- * window (60s). Write paths should use verifyAdminSessionCookie() which always
- * re-verifies with Firebase (checkRevoked=true).
+ * Revocation is therefore bounded by SESSION_CACHE_TTL_MS (15s) on reads and is
+ * immediate on writes.
  */
 export async function verifyAdminSessionCookieFast(sessionCookie) {
   if (!sessionCookie) return null;
 
-  const cached = getCachedSession(sessionCookie);
-  if (cached) {
-    return { ...cached.user };
+  const cached = readEntry(sessionCache, sessionCookie);
+  if (cached) return toSessionUser(cached.user);
+
+  let identity = readEntry(identityCache, sessionCookie)?.identity ?? null;
+
+  if (!identity) {
+    try {
+      const auth = await getFirebaseAdminAuth();
+      identity = await auth.verifySessionCookie(sessionCookie, false);
+    } catch (error) {
+      if (isInvalidFirebaseCredentialError(error)) {
+        invalidateCachedSession(sessionCookie);
+        return null;
+      }
+      throw error;
+    }
+    storeIdentity(sessionCookie, identity);
   }
 
-  let identity;
-  try {
-    const auth = await getFirebaseAdminAuth();
-    identity = await auth.verifySessionCookie(sessionCookie, false);
-  } catch (error) {
-    if (isInvalidFirebaseCredentialError(error)) return null;
-    throw error;
-  }
-
-  const user = await getUserByFirebaseUid(identity.uid);
-  if (
-    !isGoogleIdentity(identity) ||
-    user?.email?.toLowerCase() !== identity.email.toLowerCase() ||
-    (user.role !== "admin" && user.role !== "editor")
-  ) {
+  const session = await authorizeIdentity(identity);
+  if (!session) {
+    invalidateCachedSession(sessionCookie);
     return null;
   }
 
-  const sessionVersion = await getUserSessionVersion(identity.uid);
-  setCachedSession(sessionCookie, user, sessionVersion);
-
-  return {
-    uid: identity.uid,
-    email: user.email,
-    name: user.name,
-    photoUrl: user.photoUrl,
-    role: user.role,
-  };
+  storeSession(sessionCookie, session);
+  return toSessionUser(session.user);
 }
-
-export { invalidateCachedSessionsForUser };
